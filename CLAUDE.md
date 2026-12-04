@@ -1,0 +1,5 @@
+- Run setup and build commands from the repository root, the folder containing `pyproject.toml`, not inside `cursed_words_solver/`.
+- Use Python 3.11 or 3.12 for the venv, not 3.14.
+- Install with `pip install -e ".[dev]"` before running tests, since pytest comes from the dev extra.
+- Add new captures with `python scripts/capture_to_fixture.py <round_log.json>` rather than editing test lists by hand.
+- When a test in `tests/known_failing_tests.txt` reports XPASS, delete its line from that file.
