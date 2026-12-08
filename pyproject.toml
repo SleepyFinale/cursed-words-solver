@@ -21,6 +21,9 @@ dev = ["pytest>=8.0", "pytest-xdist>=3.5"]
 # numba 0.68 pins numpy < 2.5 in its metadata but works with 2.5:
 #   pip install --no-deps numba==0.68.1 llvmlite==0.50.0
 fast = ["numba>=0.68"]
+# Build tools for the native exact scorer (native/, cws_native; optional, Python is the
+# reference and the fallback):  pip install --no-build-isolation ./native
+native = ["nanobind>=2.0", "scikit-build-core>=0.10", "cmake>=3.18", "ninja"]
 
 [project.scripts]
 cursed-solver = "cursed_words_solver.app:main"

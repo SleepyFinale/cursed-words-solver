@@ -1425,6 +1425,9 @@ class ExactSearch:
         self.stats.paths = len(found)
         return found, needs_check
 
+    # Deterministic searches from ``solver.exact_find_best_words`` run natively
+    # (``engine.native_search``, bit-identical) when the extension covers them; False keeps Python.
+    use_native = True
     # Enumerations kept for reuse (deterministic searches); 0 turns reuse off.
     enum_cache_size = 64
     _enum_cache: OrderedDict = OrderedDict()
@@ -1545,8 +1548,7 @@ class ExactSearch:
         def score(path: tuple[int, ...]) -> tuple:
             res = score_cache.get(path)
             if res is None:
-                r = plan.score(list(path), "")
-                res = score_cache[path] = (r.score, r.nondeterministic)
+                res = score_cache[path] = plan.score_fast_value(path, "")
             return res
 
         def best_found() -> float:
@@ -1561,8 +1563,7 @@ class ExactSearch:
                 word = ns.word(arrays)
             if word and self.path_allowed(path):
                 if word_scored:
-                    r = plan.score(list(path), word)  # Michael's Book reads the word
-                    res = (r.score, r.nondeterministic)
+                    res = plan.score_fast_value(path, word)  # Michael's Book reads the word
                 found[path] = Candidate(path, word, res[0], res[1])
 
         best_prev = float("-inf")
@@ -1690,6 +1691,11 @@ class ExactSearch:
             else:
                 items = short
         n_scored = 0
+        # Without a deadline every listed path is scored: collect the single-word ones and
+        # score them in one batch (plan.score_fast_values: native when it covers the plan,
+        # identical (score, nondeterministic) either way); candidate order is unchanged.
+        batch = deadline is None
+        pending: list[tuple[int, tuple[int, ...], str]] = []
         for n_scored, (p, word) in enumerate(items, 1):
             # Exact scoring can be slow (Honeypot splits score both words), so the
             # shortlist is deadline-bound too: a worker that overruns is dropped
@@ -1713,9 +1719,17 @@ class ExactSearch:
                 continue
             if " " in word:
                 res = self._score_split(p, word)
+                scored.append(Candidate(p, word, res.score, res.nondeterministic))
+            elif batch:
+                pending.append((len(scored), p, word))
+                scored.append(None)  # type: ignore[arg-type]  # filled below
             else:
-                res = plan.score(list(p), word)
-            scored.append(Candidate(p, word, res.score, res.nondeterministic))
+                sc, nd = plan.score_fast_value(p, word)
+                scored.append(Candidate(p, word, sc, nd))
+        if pending:
+            vals = plan.score_fast_values([p for _, p, _ in pending], [w for _, _, w in pending])
+            for (k, p, word), (sc, nd) in zip(pending, vals):
+                scored[k] = Candidate(p, word, sc, nd)
         if n_scored < len(items):
             self.stats.extra["shortlisted"] = n_scored
         if beam_found:
@@ -1726,3 +1740,12 @@ class ExactSearch:
         scored.sort(key=lambda c: key(c.score), reverse=True)
         self.stats.score_sec = time.perf_counter() - t1
         return scored[:top_n] if top_n else scored
+
+# The native search (engine.native_search.gate) reproduces exactly these functions: every
+# callable ExactSearch and this module define, as imported. One replaced later (a test
+# shadowing ExactSearch.enumerate, _np_advance, ...) keeps the search in Python.
+_NATIVE_ORIGINALS = (
+    tuple((k, v) for k, v in vars(ExactSearch).items()
+          if callable(v) or isinstance(v, (staticmethod, classmethod, property))),
+    tuple((k, v) for k, v in list(globals().items()) if callable(v) and getattr(v, "__module__", None) == __name__),
+)

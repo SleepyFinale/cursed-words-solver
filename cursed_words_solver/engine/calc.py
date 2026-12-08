@@ -979,6 +979,28 @@ class EnginePlan:
         state.pop("_fastcalc", None)
         return state
 
+    def score_fast_value(self, path, word: str = "") -> tuple:
+        """``(score, nondeterministic)`` of ``self.score(path, word)`` for callers that read
+        nothing else: the native scorer (``engine.native``) when it covers the plan and the
+        call, else the active Python scorer.  Identical values and types either way."""
+        if _NATIVE_ON and EnginePlan.score is _score_fast:
+            r = _native.score_value_unchecked(self, path, word)
+            if r is not None:
+                return r
+        res = self.score(list(path), word)
+        return (res.score, res.nondeterministic)
+
+    def score_fast_values(self, paths: list, words: list[str] | None = None) -> list[tuple]:
+        """``[score_fast_value(p, w) for p, w in zip(paths, words)]`` (``words`` None = all
+        ``""``), scored in one native batch with the GIL released where possible."""
+        if _NATIVE_ON and EnginePlan.score is _score_fast:
+            return _native.score_paths(self, paths, words)
+        out = []
+        for k, p in enumerate(paths):
+            res = self.score(list(p), words[k] if words is not None else "")
+            out.append((res.score, res.nondeterministic))
+        return out
+
     def invalidate_score_cache(self) -> None:
         """Drop the fast-path cache; call after mutating anything ``score`` reads (see ``_PlanCache``)."""
         self.__dict__.pop("_fastcalc", None)
@@ -1481,7 +1503,7 @@ _ORDERS_MAX = 512  # Capybara scores up to 20k orderings on one plan
 
 class _PlanCache:
     __slots__ = ("recs", "rack", "gdn", "scat", "orders", "masks", "vlx", "chess", "ctx0", "last_order",
-                 "sel", "scr", "hk")
+                 "sel", "scr", "hk", "native")
 
     def __init__(self, plan: EnginePlan) -> None:
         self.recs = [_TileRec(plan, t) for t in plan.grid.tiles]
@@ -1500,6 +1522,7 @@ class _PlanCache:
         self.sel: dict[tuple, Selection] = {}  # (tile idx, wobbly) -> non-chess selection (path items)
         self.scr: dict[int, Any] = {}  # tile idx -> resolved scattered item (_resolve) or _DYN
         self.hk: dict = {}  # items.FAST_HOOKS per-plan precomputation
+        self.native = None  # engine.native compiled plan (NativeHandle) or a falsy failure
 
 
 def _ctx_template(plan: EnginePlan, gdn: int) -> dict[str, Any]:
@@ -1643,7 +1666,9 @@ def _orders(plan: EnginePlan, pc: _PlanCache):
         if kind == "stamp" and slot in plan.favourite_stamps:
             reps += human_boy
         if kind == "stamp" and slot in plan.overhand:
-            reps += plan.overhand[slot]
+            # _score_ref: `for _ in range(overhand)` after the Human Boy repeats, so a
+            # negative Overhand adds nothing (it must not cancel the item or Human Boy).
+            reps += max(0, plan.overhand[slot])
         cloned = clone_ch if kind == "pin" else (slot in clone_st if kind == "sticker" else slot in clone_sp)
         if cloned:
             entries.append((kind, slot, reps, None))
@@ -1987,3 +2012,9 @@ def use_fastcalc(enabled: bool) -> None:
 # Reference switch: CWS_NO_FASTCALC=1 scores with the straight port only.
 FASTCALC = os.environ.get("CWS_NO_FASTCALC") != "1"
 use_fastcalc(FASTCALC)
+
+# Native scorer (cws_native, optional): EnginePlan.score_fast_value only. CWS_NO_NATIVE=1
+# (or CWS_NO_FASTCALC=1) keeps everything on Python.
+from cursed_words_solver.engine import native as _native  # noqa: E402
+
+_NATIVE_ON = _native.AVAILABLE

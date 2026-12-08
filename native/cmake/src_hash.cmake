@@ -1,0 +1,21 @@
+# Writes ${OUT}: #define CWS_SOURCE_HASH "<sha256>" over native/src/*.cpp and *.h.
+# The same digest is computed by cursed_words_solver/engine/native.py (_source_hash) at
+# import, so a module built from other sources than the checkout's is detected (STALE).
+#   digest = sha256( for each file sorted by name: "<name>:<sha256 of bytes>\n" )
+file(GLOB _files RELATIVE "${SRC_DIR}" "${SRC_DIR}/*.cpp" "${SRC_DIR}/*.h")
+list(SORT _files)
+set(_acc "")
+foreach(_f IN LISTS _files)
+  file(SHA256 "${SRC_DIR}/${_f}" _h)
+  string(APPEND _acc "${_f}:${_h}\n")
+endforeach()
+string(SHA256 _digest "${_acc}")
+set(_text "#pragma once\n#define CWS_SOURCE_HASH \"${_digest}\"\n")
+if(EXISTS "${OUT}")
+  file(READ "${OUT}" _old)
+else()
+  set(_old "")
+endif()
+if(NOT _old STREQUAL _text)
+  file(WRITE "${OUT}" "${_text}")
+endif()

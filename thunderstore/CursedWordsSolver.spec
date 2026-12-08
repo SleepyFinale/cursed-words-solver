@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 """Windowed onedir build. data/ is packed for the frozen path helper."""
 
+import importlib.util
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -16,12 +17,22 @@ for folder, dest in (
             continue
         datas.append((str(path), dest))
 
+# Optional native exact scorer (native/, cws_native.*.pyd): bundled when the build Python has
+# it installed (pip install --no-build-isolation ./native), else the app runs on Python
+# (engine/native.py sets LOAD_ERROR and falls back; no native/src in the bundle, so no stale check).
+hiddenimports = collect_submodules("cursed_words_solver")
+if importlib.util.find_spec("cws_native") is not None:
+    hiddenimports.append("cws_native")
+    print("CursedWordsSolver.spec: bundling cws_native")
+else:
+    print("CursedWordsSolver.spec: cws_native not installed, bundle runs on the Python scorer")
+
 a = Analysis(
     [str(root / "cursed_words_solver" / "app.py")],
     pathex=[str(root)],
     binaries=[],
     datas=datas,
-    hiddenimports=collect_submodules("cursed_words_solver"),
+    hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[str(root / "thunderstore" / "pyi_rth_stdio.py")],

@@ -182,7 +182,9 @@ def _expected_score(plan: EnginePlan, path: tuple[int, ...], word: str, ordering
     try:
         for stickers, stamps in orderings:
             plan.stickers, plan.stamps = stickers, stamps
-            scores.append(P.to_int(plan.score(list(path), word).score))
+            # score_fast_value: native when it covers the plan (up to 512 orders compiled per
+            # plan, then Python), identical to plan.score(list(path), word).score either way.
+            scores.append(P.to_int(plan.score_fast_value(path, word)[0]))
     finally:
         plan.stickers, plan.stamps = saved
     return sum(scores) / len(scores), min(scores), max(scores)
@@ -392,6 +394,23 @@ def exact_find_best_words(
         if candidates is not None:
             candidates.sort(key=lambda c: rank_fn(P.to_int(c.score)), reverse=True)
             candidates = _distinct(candidates, frozenset())
+    if candidates is None and parallel is None and deadline is None and cancel_check is None:
+        # One native call (engine/native_search.py) replaces run + _distinct; None = Python.
+        from cursed_words_solver.engine import native_search
+
+        # A negative top_n slices the full distinct list below (candidates[:top_n]): no cap.
+        candidates = native_search.find(search, rank, required_indices, limit=keep if top_n >= 0 else None)
+        if candidates is not None:
+            info = {
+                "engine": "exact",
+                "nodes": search.stats.nodes,
+                "paths": search.stats.paths,
+                "scored": search.stats.valid_paths,
+                "timed_out": search.stats.timed_out,
+                "enum_sec": round(search.stats.enum_sec, 3),
+                "score_sec": round(search.stats.score_sec, 3),
+                **search.stats.extra,
+            }
     if candidates is None:
         candidates = search.run(
             top_n=0, deadline=deadline, cancel_check=cancel_check, rank=lambda s: rank_fn(P.to_int(s))

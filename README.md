@@ -44,6 +44,26 @@ pip install -e ".[dev,fast]"
 (simulator and training, tests, shop probes). It is optional: without it the same Python code
 runs with identical results, and simulator steps are noticeably slower.
 
+Optional native scorer and search (`native/`, module `cws_native`): a C++ port of the fast
+scorer and of the deterministic exact search with bit-identical results. It needs a C++20
+compiler (Visual Studio 2022 Build Tools with the C++ workload on Windows, gcc or clang on
+Linux). The native search also needs `fast` (numba), because its static tables come from
+`engine/_jit.py`.
+
+```powershell
+pip install -e ".[dev,fast,native]"
+pip install --no-build-isolation .\native     # note the .\ ; a bare "native" is a package name
+python -c "from cursed_words_solver.engine import native; print(native.AVAILABLE, native.LOAD_ERROR)"
+```
+
+Without it everything runs on Python. `CWS_NO_NATIVE=1` turns it off, `CWS_NO_NATIVE_SEARCH=1`
+keeps native scoring but runs the search in Python, and `CWS_REQUIRE_NATIVE=1` (tests, CI) makes a
+missing or stale module an error instead of a silent fallback. After editing `native/src`,
+rebuild: the module records a digest of its sources and a stale build fails under
+`CWS_REQUIRE_NATIVE=1`. For a quick private build use `native\build.ps1 -Name dev`, and see
+[native/CONTRIBUTING_HOOKS.md](native/CONTRIBUTING_HOOKS.md) and
+[native/RESULTS.md](native/RESULTS.md).
+
 Install MelonLoader and build the companion mod (close the game first; `-GameDir` if Steam is
 not in the default place):
 
@@ -67,6 +87,8 @@ Mod details and the `run_state.json` schema are in [melmod/README.md](melmod/REA
 pytest tests -n 6            # whole suite (pytest-xdist), ~8 min with the game word list
 pytest tests/engine          # engine: scoring, movement, search
 pytest tests -m slow         # search benchmarks (excluded by default)
+$env:CWS_REQUIRE_NATIVE = "1"; pytest tests/engine -n 6   # native parity tests run, never skip
+python scripts/native_parity.py tests/fixtures/native/score_calls_sample.pkl.xz --live --bench
 ```
 
 CI runs `pytest tests/` on Linux without a game word list. To reproduce it locally, point
@@ -149,13 +171,16 @@ faster with identical results. The beam also stopped re-deriving words from the 
   Coffin, Fire Extinguisher, Yellow Glasses and Maple Leaf hooks with the same arithmetic.
   That is about 30% less time per score and about 11% more training steps/s. It gives the
   same result on all 196,728 recorded training score calls and every capture.
-- **C++ scorer: not worth it now.** Unprofiled, scoring is about 35% of a training step; the
-  rest is simulator bookkeeping, state clones and enumeration. So even an infinitely fast
-  native scorer caps out near 1.5x end to end. It would also need a C++ compiler on every dev
-  machine and a C++ copy of about 240 item hooks, re-ported on every game update. Bigger,
-  cheaper wins are in the simulator (reusing search results at submit, cheaper state clones).
-  If scoring is still the bottleneck after those, the next step is a numba batch scorer that
-  sends any plan it can't handle back to Python, not C++.
+- **C++ scorer and search (2026-12, `native/`).** A scorer-only port would have capped near
+  1.5x, so the deterministic exact search (enumeration, tiers, beam, shortlist) moved to C++ as
+  well, with the Python code kept as the reference and the fallback. Results are bit-identical:
+  real PPO episodes play the same actions, rewards and outcomes with and without it. Measured
+  with real PPO episodes: 2.5x steps/s in one process and 1.6x for the 6-worker training pool,
+  where long Nat-H4 episodes still dominate the tail because her Random Access Memory pin (a
+  container) is not ported yet. F8 is 1.6-1.9x faster on boards the native scorer covers, but
+  DLC boards still run on Python. Details: [native/RESULTS.md](native/RESULTS.md). The cost
+  is a C++ copy of the item hooks to re-port on game updates. A hook that is not ported keeps
+  its plan on Python, so a missing port stays correct and is only slower.
 - **GPU: not a fit.** The search is a branchy tree walk with tiny per-node work and a
   Python-side scorer. Kernel launch latency and divergence would cost more than they save,
   and CUDA would add gigabytes to the bundled solver.
@@ -238,6 +263,7 @@ cursed_words_solver/
   rules/                 boss, quest, stamp and tile metadata used around the engine
   ui/                    overlay, board and rack highlights, calibration
   sim/, rl/              run simulator and AI assistant (experimental)
+native/                  optional C++ scorer + exact search (cws_native, nanobind), specs, results
 melmod/                  MelonLoader companion mod (C#) and build / package scripts
 thunderstore/            player README, manifest, PyInstaller spec
 docs/                    search architecture, game research, decompile notes
