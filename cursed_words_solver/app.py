@@ -1219,6 +1219,16 @@ class SolverApp:
             mode = encounter_mode_from_run_state(run_state_data)
             from cursed_words_solver.rl.assistant import ASSISTANT_DECISIONS, decision_of
 
+            if decision_of(run_state_data) == "michael_draft":
+                # The cached export can still say michael_draft after the pick (picking a
+                # sticker changes nothing melmod fingerprints, so no auto-export follows):
+                # ask for a live export before routing away from the grid solver.
+                from cursed_words_solver.f8_snapshot import wait_for_f8_export_ack
+
+                if wait_for_f8_export_ack(write_f8_export_request(),
+                                          on_wait=lambda msg: print(f"  {msg}", flush=True)):
+                    run_state_data = load_run_state_raw()
+                    mode = encounter_mode_from_run_state(run_state_data)
             if decision_of(run_state_data) in ASSISTANT_DECISIONS:
                 self._assistant_worker(run_state_data)
                 return
