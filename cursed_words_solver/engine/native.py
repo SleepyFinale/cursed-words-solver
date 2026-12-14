@@ -628,7 +628,7 @@ def _build(plan, pc) -> NativeHandle:
     avail_by_g: dict[tuple, list[int]] = {}
     if full_moon:
         for t in grid.available:
-            avail_by_g.setdefault((t.glyph, t.srep), []).append(t.idx)
+            avail_by_g.setdefault(t.moon_key, []).append(t.idx)
     kokeshi = plan.kokeshi
     vl_key, vl_rows, vl_bad = _vl_keys(plan, pc, gt)
     flat: list[int] = []
@@ -699,7 +699,7 @@ def _build(plan, pc) -> NativeHandle:
             d["raw_rarity"] = ectx.rarity_id(raw.rarity)
             d["raw_slug"] = (1 if t.item == "hungry_snake" else 0) | (2 if t.item == "martini" else 0)
         if full_moon:
-            lst = avail_by_g.get((t.glyph, s), ())
+            lst = avail_by_g.get(t.moon_key, ())
             d["fm_off"] = len(fm_pool)
             d["fm_len"] = len(lst)
             fm_pool.extend(lst)

@@ -404,3 +404,40 @@ def test_probe_prefers_untested_hot_candidate_tiles(mock_enum) -> None:
     assert picked is not None
     path, _word = picked
     assert set(path) & set(core), f"probe {path} missed hot core {core}"
+
+
+@patch("cursed_words_solver.cursedle_solver._enumerate_dictionary_probe_paths")
+def test_probe_splits_reorderings_of_tested_tiles(mock_enum) -> None:
+    """Candidates that differ only in the ORDER of already-tested tiles.
+
+    2026-12-13 TOSS game: 6 candidates were orderings of the same 4 tiles, so
+    the tested-overlap cap dropped every candidate path and the solver burned
+    two guesses on 0-bit long probes. A candidate path splits them and may win.
+    """
+    board = _board_6x6(list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
+    core = [14, 15, 20, 21]
+    # Prior guess stepped on all four core tiles (yellow) after two greys.
+    # Melmod indices are bottom-origin: storage 0,1,14,15,20,21.
+    guesses = [
+        CursedleGuess(
+            path=[30, 31, 20, 21, 14, 15],
+            feedback=["grey", "grey", "yellow", "yellow", "yellow", "yellow"],
+        ),
+    ]
+    candidates = [
+        [14, 15, 21, 20],
+        [15, 14, 20, 21],
+        [20, 21, 15, 14],
+        [21, 20, 14, 15],
+    ]
+    mock_enum.return_value = [
+        ("cdefl", [2, 3, 4, 5, 11]),
+        ("4567", [30, 31, 32, 33]),
+    ]
+    dictionary = _FakeDictionary({"cdefl", "4567", "opvu", "poub", "uvpo", "vuop"})
+    picked = _pick_probe_path(board, candidates, dictionary, guesses)
+    assert picked is not None
+    path, _word = picked
+    assert path in candidates, f"probe {path} should be a live candidate"
+    assert _probe_entropy_score(board, path, candidates) > 0
+    assert set(path) == set(core)

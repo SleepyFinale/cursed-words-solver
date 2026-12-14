@@ -296,6 +296,15 @@ class ETile:
             return ""
         return self.letter
 
+    @property
+    def moon_key(self) -> tuple[str, str]:
+        """Full Moon match key (``GetValidNextTiles``): same string representation and
+        glyph, or (v5.17+) two letter tiles with the same ``Letter`` -- so a lowercase
+        "l" now matches a regular L."""
+        if self.glyph == G_LETTER:
+            return (self.glyph, "letter:" + self.letter)
+        return (self.glyph, self.srep)
+
     def fraction_float(self) -> float:
         a, b = self.fraction or (0, 1)
         return float(a) / float(b) if b else 0.0

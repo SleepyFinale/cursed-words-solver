@@ -321,7 +321,7 @@ class DlcSearch:
                 add(t)
         if "FullMoon" in classes:
             for t in avail:
-                if t.srep == cur.srep and t.glyph == cur.glyph:
+                if t.moon_key == cur.moon_key:
                     add(t)
         if "StrongSignal" in classes:
             first = path_tiles[0]
@@ -374,10 +374,12 @@ class DlcSearch:
                     add(t, d)
             return self._filter(cur, out)
         if cur.glyph == G_DOMINO:
-            cand = [t for t in self.grid.adjacent(cur, False) if es.clickable[t.idx]]
+            # v5.17: an adjacent wire is only a domino exit if it is cardinally connected.
+            cand = [t for t in self.grid.adjacent(cur, False) if es.clickable[t.idx]
+                    and (t.glyph != G_WIRE or self._wire_dir(cur, t, wrap) != (0, 0))]
             if "Helicopter" in classes:
                 cand += [t for t in self.grid.tiles if t.glyph == G_DOMINO and es.clickable[t.idx]]
-            exits = self._domino_exits(cand, sels[-1], used)
+            exits = self._domino_exits(cand, sels[-1], used, wrap)
             have = {s.idx for s in out}
             return out + [s for s in exits if s.idx not in have]
         for t in self.grid.adjacent(cur, wrap):
@@ -410,7 +412,7 @@ class DlcSearch:
                 out.append(Sel(s.idx, s.direction, d1, d2))
         return out
 
-    def _domino_exits(self, cand: list[ETile], last: Sel, used: set[int]) -> list[Sel]:
+    def _domino_exits(self, cand: list[ETile], last: Sel, used: set[int], wrap: bool = False) -> list[Sel]:
         """``GetValidDominoExits``."""
         cur = self.tiles[last.idx]
         num = int(cur.value)
@@ -484,23 +486,25 @@ class DlcSearch:
                     out.append(Sel(t.idx, (0, 0), e1, e2))
                 continue
             link = t.domino_link_values()
+            # v5.17: exits into a wire carry the wire entry direction.
+            d = self._wire_dir(cur, t, wrap) if t.glyph == G_WIRE else (0, 0)
             if p1 is None and p2 is None:
                 if 0 in v:
-                    out.append(Sel(t.idx, prior_flip=v[1] != 0))
+                    out.append(Sel(t.idx, d, prior_flip=v[1] != 0))
                 elif v[1] in link:
-                    out.append(Sel(t.idx))
+                    out.append(Sel(t.idx, d))
                 elif v[0] in link:
-                    out.append(Sel(t.idx, prior_flip=True))
+                    out.append(Sel(t.idx, d, prior_flip=True))
                 continue
             if p1 is not None:
                 n9 = term(p1)
                 if n9 == 0 or n9 in link:
-                    out.append(Sel(t.idx))
+                    out.append(Sel(t.idx, d))
                     continue
             if p2 is not None:
                 n10 = term(p2)
                 if n10 == 0 or n10 in link:
-                    out.append(Sel(t.idx))
+                    out.append(Sel(t.idx, d))
         return out
 
     # ------------------------------------------------------------------ DFS

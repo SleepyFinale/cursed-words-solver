@@ -1183,8 +1183,9 @@ def _candidate_paths_as_probe_pairs(
             continue
         if _is_near_duplicate_word(word, excluded_words):
             continue
-        if _path_tile_overlap_fraction(path, tested) > _MAX_TILE_OVERLAP_FRACTION:
-            continue
+        # No tested-tile overlap cap here: once feedback pins the solution to a
+        # few already-tested tiles, the remaining candidates differ only in
+        # tile ORDER, and only a path over those same tiles can split them.
         seen_paths.add(key)
         pairs.append((word.lower(), list(path)))
     return pairs
@@ -1242,23 +1243,32 @@ def _pick_probe_path(
                 existing.add(key)
                 probe_pairs.append((word, path))
 
-    probe_options: list[tuple[float, float, float, float, int, str, list[int]]] = []
+    candidate_keys = {tuple(path) for path in candidates}
+    probe_options: list[
+        tuple[float, int, float, float, float, int, str, list[int]]
+    ] = []
     for word, path in probe_pairs:
-        entropy = _probe_entropy_score(board, path, candidates)
+        # Round so float noise never outranks the "could win now" tiebreak.
+        entropy = round(_probe_entropy_score(board, path, candidates), 9)
+        is_candidate = 1 if tuple(path) in candidate_keys else 0
         hot_hits = _probe_hot_tile_hit_score(path, hot_tiles)
         novelty = _path_tile_novelty(path, tested)
         overlap = _path_tile_overlap_fraction(path, tested)
         probe_options.append(
-            (hot_hits, entropy, novelty, -overlap, -len(path), word, path)
+            (entropy, is_candidate, hot_hits, novelty, -overlap, -len(path), word, path)
         )
 
     if probe_options:
-        # Hot-tile coverage first when a concentrated untested core exists;
-        # otherwise hot_hits is 0 for everyone and entropy remains primary.
+        # Information gain first: a probe whose feedback is identical for every
+        # remaining candidate (0 bits) wastes a guess however many hot tiles it
+        # covers. Among equally informative probes prefer a live candidate (it
+        # can win outright), then hot-tile coverage, then untested tiles.
         probe_options.sort(
-            key=lambda row: (-row[0], -row[1], -row[2], -row[3], row[4], row[5])
+            key=lambda row: (
+                -row[0], -row[1], -row[2], -row[3], -row[4], row[5], row[6]
+            )
         )
-        _, _, _, _, _, word, path = probe_options[0]
+        word, path = probe_options[0][6], probe_options[0][7]
         return path, word
 
     max_collected, _ = _probe_limits(candidate_count)

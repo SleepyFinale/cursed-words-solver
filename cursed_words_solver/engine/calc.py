@@ -919,7 +919,7 @@ class EnginePlan:
         if self.full_moon:
             used = {t.idx for t in prefix}
             for t in self.grid.available:
-                if t.idx not in used and t.srep == prev.srep and t.glyph == prev.glyph:
+                if t.idx not in used and t.moon_key == prev.moon_key:
                     return False
         return True
 

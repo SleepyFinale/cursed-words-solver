@@ -268,7 +268,7 @@ def _chains(inst, step, ctx):
 @word("ChickenFoot")
 def _chicken_foot(inst, step, ctx):
     tiles = ctx.tiles
-    if (len(tiles) >= 3 and (tiles[0].glyph != G_DOMINO or tiles[-1].glyph != G_DOMINO)
+    if (len(tiles) >= 2 and (tiles[0].glyph != G_DOMINO or tiles[-1].glyph != G_DOMINO)
             and any(t.glyph == G_DOMINO for t in tiles)):
         _mult(step, inst.var())
 
@@ -720,7 +720,8 @@ def _naughty_list(inst, step, ctx):
             from cursed_words_solver.engine.model import make_item
 
             cls = make_item(t.item).cls
-            if PEOPLE_COUNT.get(cls, 0) > 0 and not (inst.is_scattered and inst.scatter_idx == t.idx):
+            # v5.17 dropped the `ScatteredItem != this` exclusion.
+            if PEOPLE_COUNT.get(cls, 0) > 0:
                 n += PEOPLE_COUNT[cls]
     if n >= 1:
         _mult(step, 100 + n * 25)
@@ -834,8 +835,9 @@ def _butterfly(inst, step, i, ctx):
         _tmul(step, i, inst.var())
 
 
-@tile("Duck")
-def _duck(inst, step, i, ctx):
+@word("Duck")
+def _duck(inst, step, ctx):
+    # v5.17: ApplyTileBonus -> ApplyWordBonus (once per word, not per tile).
     tiles = ctx.tiles
     if not any(t.is_number() for t in tiles):
         return

@@ -457,12 +457,12 @@ class ExactSearch:
         groups: dict[tuple[str, str], list[int]] = {}
         if inv.full_moon:
             for t in self.grid.available:
-                groups.setdefault((t.srep, t.glyph), []).append(t.idx)
+                groups.setdefault(t.moon_key, []).append(t.idx)
         for t in self.grid.available:
             i = t.idx
             portal[i] = t.tile_type == WHITE
             if inv.full_moon:
-                moon[i] = [j for j in groups[(t.srep, t.glyph)] if j != i and self.clickable[j]]
+                moon[i] = [j for j in groups[t.moon_key] if j != i and self.clickable[j]]
             if "SicilianDefense" in self.challenges:
                 lst = list(self._knight_moves(t, inv, sicilian=True))
                 if inv.television and t.glyph == G_CHESS and t.piece in ("king", "pawn"):
@@ -499,9 +499,9 @@ class ExactSearch:
             for t in self.grid.available:
                 add(t.idx)
         if inv.full_moon:
-            rep = cur.srep
+            key = cur.moon_key
             for t in self.grid.available:
-                if t.srep == rep and t.glyph == cur.glyph:
+                if t.moon_key == key:
                     add(t.idx)
         if "SicilianDefense" in self.challenges:
             for i in self._knight_moves(cur, inv, sicilian=True):
