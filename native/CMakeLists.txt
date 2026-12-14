@@ -7,10 +7,28 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
+# build.ps1 and scikit-build-core pass Python_EXECUTABLE; a bare configure (e.g. the VS Code
+# CMake extension) would otherwise pick a system Python without nanobind, so default to the
+# repo's .venv when present.
+if(NOT DEFINED Python_EXECUTABLE)
+  foreach(_cws_py "${CMAKE_CURRENT_SOURCE_DIR}/../.venv/Scripts/python.exe"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/../.venv/bin/python")
+    if(EXISTS "${_cws_py}")
+      get_filename_component(_cws_py "${_cws_py}" ABSOLUTE)
+      set(Python_EXECUTABLE "${_cws_py}" CACHE FILEPATH "Python interpreter (with nanobind)")
+      break()
+    endif()
+  endforeach()
+endif()
 find_package(Python 3.11 COMPONENTS Interpreter Development.Module REQUIRED)
 execute_process(
   COMMAND "${Python_EXECUTABLE}" -m nanobind --cmake_dir
-  OUTPUT_STRIP_TRAILING_WHITESPACE OUTPUT_VARIABLE nanobind_ROOT)
+  OUTPUT_STRIP_TRAILING_WHITESPACE OUTPUT_VARIABLE nanobind_ROOT
+  RESULT_VARIABLE _cws_nb_rc ERROR_QUIET)
+if(NOT _cws_nb_rc EQUAL 0)
+  message(FATAL_ERROR "nanobind is not installed for ${Python_EXECUTABLE}. "
+          "Install it (pip install nanobind) or configure with -DPython_EXECUTABLE=<venv python>.")
+endif()
 find_package(nanobind CONFIG REQUIRED)
 
 # Source digest (cws_native.SOURCE_HASH), regenerated whenever a source file changes;
