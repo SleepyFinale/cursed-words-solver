@@ -26,16 +26,25 @@ PIN_CLASSES = [
     "Bucket",
     "CarpStreamers",
     "HumanHands",
+    # DLC characters
+    "TennisBall",
+    "EvilMonkey",
+    "Sparkles",
+    "Tram",
+    "Thermometer",
+    "MagnifyingGlass",
+    "LightBulb",
+    "Conifer",
+    "NestingDolls",
+    "DepartmentStore",
+    "PrismaticCrystal",
 ]
 
 PS = r"""
 param([string]$DllPath)
 $asm = [System.Reflection.Assembly]::LoadFrom($DllPath)
 $item = $asm.GetType('Item')
-$names = @(
-'Abacus','Bicycle','SuperEight','MilkyWay','RandomAccessMemory','Rainbow',
-'MahjongRedDragon','WadOfCash','Bucket','CarpStreamers','HumanHands'
-)
+$names = @(__NAMES__)
 $result = @()
 foreach ($n in $names) {
   $t = $asm.GetType($n)
@@ -61,7 +70,8 @@ def main() -> int:
     if not dll.is_file():
         print(f"Assembly not found: {dll}", file=sys.stderr)
         return 1
-    ps_cmd = f"$DllPath = '{dll}'; " + PS.replace("param([string]$DllPath)", "").strip()
+    ps_cmd = f"$DllPath = '{dll}'; " + PS.replace("param([string]$DllPath)", "").replace(
+        "__NAMES__", ",".join(f"'{n}'" for n in PIN_CLASSES)).strip()
     proc = subprocess.run(
         ["powershell", "-NoProfile", "-Command", ps_cmd],
         capture_output=True,

@@ -132,8 +132,15 @@ void boss_step(const Plan& P, Call& c, const BossMod& b) {
     close_step(c);
 }
 
-void apply_item(const Plan& P, Call& c, int32_t rec, int32_t reps) {
-    const ItemRec& r = P.items[rec];
+// One order entry / container part (_apply_dyn, or the resolved form): `reps` applications
+// of the record's own hooks, or of its Snapshot target (IK_REDIRECT).  A container record
+// reaching here (a part, or a Snapshot target) has no hooks: no step, as in _apply_dyn.
+void apply_one(const Plan& P, Call& c, int32_t rec, int32_t reps) {
+    if (P.items[(size_t)rec].kind == IK_REDIRECT) {
+        rec = P.items[(size_t)rec].target;  // Snapshot: nested[0]; -1: no-op
+        if (rec < 0) return;
+    }
+    const ItemRec& r = P.items[(size_t)rec];
     if (r.hook < 0) return;
     const HookEntry& h = hook_table()[(size_t)r.hook];
     ItemState& s = *c.st[rec];
@@ -156,6 +163,21 @@ void apply_item(const Plan& P, Call& c, int32_t rec, int32_t reps) {
         }
         if (c.status) return;
     }
+}
+
+// F11: a container (RandomAccessMemory / Frankenstein entry) applies each part once, in
+// order, whatever the entry's repeats; parts are never reversed by Hourglass (spec C8, R1).
+void apply_item(const Plan& P, Call& c, int32_t rec, int32_t reps) {
+    const ItemRec& r = P.items[(size_t)rec];
+    if (r.kind == IK_CONTAINER) {
+        const int32_t* parts = P.parts.data() + r.parts_off;
+        for (int32_t k = 0; k < r.parts_len; ++k) {
+            apply_one(P, c, parts[k], 1);
+            if (c.status) return;
+        }
+        return;
+    }
+    apply_one(P, c, rec, reps);
 }
 
 }  // namespace

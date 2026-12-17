@@ -455,9 +455,7 @@
       "slug": "golden_record",
       "game_class": "GoldenRecord",
       "in_subclasses": true,
-      "overrides": [
-        "ApplyWordBonus"
-      ]
+      "overrides": []
     },
     {
       "slug": "golden_scales",

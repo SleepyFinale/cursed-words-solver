@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import os
 import pickle
+import random
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Iterable
@@ -179,8 +180,7 @@ class Candidates:
         earned = []
         for _n, o in pool[:6]:
             try:
-                res = plan.score([coords_to_index(enc, x, y) for x, y in o.path], " ".join(o.words),
-                                 words=[w.lower() for w in o.words])
+                res = _score_words(plan, [coords_to_index(enc, x, y) for x, y in o.path], o.words)
                 m = int(res.steps[-1].money - res.steps[0].money)
             except Exception:
                 continue
@@ -273,7 +273,7 @@ class Candidates:
             path = [index_to_coords(enc, i) for i in r.path]
             plan = plan or EnginePlan.build(board, loadout)
             try:
-                res = plan.score([coords_to_index(enc, x, y) for x, y in path], " ".join(halves), words=list(halves))
+                res = _score_words(plan, [coords_to_index(enc, x, y) for x, y in path], halves)
             except Exception:
                 continue
             o = _option(game, " ".join(halves), path, res.int_score)
@@ -350,8 +350,9 @@ class Candidates:
         layouts = [list(zip([ri for ri, _ in rack], cells)) for cells in cells_by_anchor]
         layouts += _colour_quest_layouts(game, rack, allowed)
         best: dict[tuple, WordOption] = {}
+        snap = snapshot(game, light=True) if len(layouts) > 1 else None   # one dump for all layouts
         for layout in layouts:
-            g = clone(game, light=True)
+            g = restore(snap) if snap is not None else clone(game, light=True)
             placed: dict[tuple[int, int], int] = {}
             for ri, (x, y) in layout:
                 if g.encounter.place_consumable(ri, x, y):
@@ -429,6 +430,15 @@ def _option(game: Game, word: str, path, raw: float, placements=None) -> WordOpt
                       placements=list(placements or []), raw=raw_i if neg else None)
 
 
+def _score_words(plan, path: list[int], words):
+    """``plan.score`` of a submit with its word groups (as ``Encounter.submit`` scores it)."""
+    from cursed_words_solver.sim.game.encounter import split_words
+
+    words = [w.lower() for w in words]
+    sub = split_words(plan, path, words)
+    return plan.score(path, " ".join(words), words=words, groups=sub.all_groups() if sub is not None else None)
+
+
 class _NameDictionary:
     """``WordDictionary`` stand-in over a fixed set of words (item names)."""
 
@@ -483,7 +493,8 @@ def _rack_order_key(t) -> tuple:
 
 
 def submit_action(o: WordOption, label: str | None = None) -> Action:
-    """Submit ``o``; a word that needs rack tiles placed first carries them as a third arg."""
+    """Submit ``o``; a word that needs rack tiles placed first carries them as a third arg.
+    Word groups are not carried: ``Encounter.submit`` finds the split again (``split_words``)."""
     args = (tuple(o.path), tuple(o.words))
     if o.placements:
         args += (tuple(tuple(pl) for pl in o.placements),)
@@ -511,8 +522,9 @@ def clone(game: Game, *, light: bool = False) -> Game:
     never play words on a light copy.
 
     One C pickle round-trip (~2-3x faster than ``copy.deepcopy``, same result: both go
-    through ``__reduce_ex__``). ``CWS_DEEPCOPY_CLONE=1`` selects the deepcopy reference;
-    anything that does not pickle falls back to it.
+    through ``__reduce_ex__``; the game RNG's ``random.Random`` is rebuilt from its state,
+    see ``_Detached``). ``CWS_DEEPCOPY_CLONE=1`` selects the deepcopy reference; anything that
+    does not pickle falls back to it. Many copies of one state: ``snapshot`` / ``restore``.
     """
     if os.environ.get("CWS_DEEPCOPY_CLONE") != "1":
         try:
@@ -534,28 +546,116 @@ def _pickle_clone_locked(game: Game, light: bool) -> Game:
     # Shared objects are detached for the dump and re-attached to both games. Matches the
     # deepcopy memo only while each is reachable solely via its own attribute
     # (tests/sim/test_clone_parity.py checks that).
-    words, run, enc = game.words, game.player.run, game.encounter
-    stats = prev = None
+    data, det = _dump(game, light)
+    return _load(data, det, light)
+
+
+class _Detached:
+    """What ``_dump`` leaves out of the pickle and ``_load`` puts back: the shared word list
+    (and, light, the run statistics and previous words); the state of the game RNG's
+    ``random.Random`` (``rstate``: a copy is rebuilt from it with ``setstate``, which is what
+    unpickling one does after first seeding it from OS entropy); for snapshots, the event log
+    (``events``: each copy gets a new list of the same, never mutated, ``Event`` objects)."""
+
+    __slots__ = ("words", "stats", "prev", "rstate", "events")
+
+
+class Snapshot:
+    """A game pickled once and restored any number of times (``snapshot`` / ``restore``):
+    the afterstates of one decision all start from the same state, so the dump is paid once.
+    Each ``restore`` is what ``clone(source, light=light)`` gives at snapshot time (the same
+    pickle round-trip; like ``clone``, the deepcopy reference under ``CWS_DEEPCOPY_CLONE=1``
+    or when the state does not pickle, ``data`` None), except that the copies share the
+    source's ``Event`` objects (in a list of their own: the log is append-only). The source
+    must not change while the snapshot is in use (``CWS_CHECK_SNAPSHOT=1``: every restore
+    re-dumps it and compares)."""
+
+    __slots__ = ("data", "det", "light", "source")
+
+    def __init__(self, data: bytes | None, det: _Detached | None, light: bool, source) -> None:
+        self.data, self.det, self.light, self.source = data, det, light, source
+
+
+def _dump(game: Game, light: bool, events: bool = False) -> tuple[bytes, _Detached]:
+    """Pickle ``game`` without what ``_Detached`` holds (``events``: also the event log)."""
+    d = _Detached()
+    words, run, enc, rng, log = game.words, game.player.run, game.encounter, game.rng, game.events
+    d.words, d.stats, d.prev, d.rstate, d.events = words, None, None, None, None
+    r = getattr(rng, "_r", None)
     game.words = None
-    if light:
-        stats, run.stats = run.stats, None
-        if enc is not None:
-            prev, enc.previous_words = enc.previous_words, None
     try:
+        if light:
+            d.stats, run.stats = run.stats, None
+            if enc is not None:
+                d.prev, enc.previous_words = enc.previous_words, None
+        if type(r) is random.Random:
+            d.rstate = r.getstate()
+            rng._r = None
+        if events and type(log) is list:
+            d.events = tuple(log)
+            game.events = None
         data = pickle.dumps(game, pickle.HIGHEST_PROTOCOL)
     finally:
         game.words = words
+        game.events = log
+        if d.rstate is not None:
+            rng._r = r
         if light:
-            run.stats = stats
+            run.stats = d.stats
             if enc is not None:
-                enc.previous_words = prev
+                enc.previous_words = d.prev
+    return data, d
+
+
+def _load(data: bytes, d: _Detached, light: bool) -> Game:
     g = pickle.loads(data)
-    g.words = words
+    g.words = d.words
+    if d.rstate is not None:
+        r = random.Random.__new__(random.Random)
+        r.setstate(d.rstate)
+        g.rng._r = r
+    if d.events is not None:
+        g.events = list(d.events)
     if light:
-        g.player.run.stats = stats
+        g.player.run.stats = d.stats
         if g.encounter is not None:
-            g.encounter.previous_words = prev
+            g.encounter.previous_words = d.prev
     return g
+
+
+def snapshot(game: Game, *, light: bool = False) -> Snapshot:
+    """Pickle ``game`` once for several ``restore`` calls (see ``Snapshot``)."""
+    if os.environ.get("CWS_DEEPCOPY_CLONE") != "1":
+        try:
+            with _CLONE_LOCK:
+                data, det = _dump(game, light, events=True)
+            return Snapshot(data, det, light, game)
+        except Exception:
+            pass
+    return Snapshot(None, None, light, game)
+
+
+def restore(snap: Snapshot) -> Game:
+    """A fresh independent copy of the snapshot's state (see ``Snapshot``)."""
+    if snap.data is None:
+        return _deepcopy_clone(snap.source, snap.light)
+    if CHECK_SNAPSHOT:
+        verify_snapshot(snap)
+    return _load(snap.data, snap.det, snap.light)
+
+
+def verify_snapshot(snap: Snapshot) -> None:
+    """Raise if the snapshot's source changed since it was taken (pickled snapshots)."""
+    if snap.data is None:
+        return
+    with _CLONE_LOCK:
+        now, det = _dump(snap.source, snap.light, events=True)
+    if now != snap.data or det.rstate != snap.det.rstate or det.events is None or snap.det.events is None \
+            or len(det.events) != len(snap.det.events) or any(a is not b for a, b in zip(det.events, snap.det.events)):
+        raise AssertionError("snapshot source changed while in use")
+
+
+CHECK_SNAPSHOT = os.environ.get("CWS_CHECK_SNAPSHOT") == "1"
 
 
 def _deepcopy_clone(game: Game, light: bool) -> Game:

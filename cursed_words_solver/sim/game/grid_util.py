@@ -9,11 +9,16 @@ the player once generation finishes.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Callable, NamedTuple
 
+from cursed_words_solver.sim.game import glyphs
 from cursed_words_solver.sim.game.core import (
     BLUE,
+    G_BRACKET,
+    G_DICE,
+    G_DOMINO,
     G_FRACTION,
+    G_ITEM,
     G_LETTER,
     G_NONE,
     G_NUMBER,
@@ -21,10 +26,12 @@ from cursed_words_solver.sim.game.core import (
     PURPLE,
     RED,
     SUIT_NONE,
+    WHITE,
     GridData,
     Rng,
     Tile,
     adjacent_tiles,
+    is_edge,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -42,12 +49,20 @@ class GenCtx:
     previous_words: list["HistoricWord"]
     is_reroll: bool = False
     rack: list[Tile | None] = field(default_factory=lambda: [None] * 10)
-    money_change: int = 0
+    money_changes: list[int] = field(default_factory=list)  # one entry per grid step
     rerolls_change: int = 0
     items_to_remove: list["Item"] = field(default_factory=list)
     earnings: dict[str, int] = field(default_factory=dict)
     # Vocabulary.GetRandomWord(length) (Sandy Saguaro boss, Michael's Book).
     word_source: Callable[[int], str | None] | None = None
+
+    @property
+    def money_change(self) -> int:
+        return sum(self.money_changes)
+
+    def add_money(self, change: int) -> None:
+        if change:
+            self.money_changes.append(change)
 
     # -- rack (ConsumableTileUtility on the viz-step copy) -----------------------
 
@@ -112,8 +127,13 @@ def tile_for_item_scatter(
     glyph: str,
     whitelist: list[Tile] | None = None,
     suited: bool = False,
+    open_bracket: bool = False,
 ) -> Tile | None:
-    """``GridUtilitySingleton.GetTileForItemScatter``."""
+    """``GridUtilitySingleton.GetTileForItemScatter``.
+
+    Saxophone prefers colourless tiles next to its colour, Magnet letters next to numbers,
+    Hamburger letters next to a bracket facing the same way as the one being placed
+    (``open_bracket``)."""
     grid, player, rng = g.grid, g.player, g.rng
     if whitelist is not None and len(whitelist) < 1:
         return None
@@ -141,12 +161,20 @@ def tile_for_item_scatter(
         for t in grid.available():
             if t.is_type(relevant):
                 adj_blue.extend(a for a in adjacent_tiles(grid, t.x, t.y, player) if a.is_type(NORMAL))
-    flag2 = glyph in (G_NUMBER, G_FRACTION) and bool(player.unpacked_of("Magnet"))
+    # Magnet (numbers) and Hamburger (brackets) never apply to the same glyph.
+    magnets: list[Tile] = []
+    if glyph in (G_NUMBER, G_FRACTION):
+        flag2 = bool(player.unpacked_of("Magnet"))
+        if flag2:
+            magnets = [t for t in grid.available() if t.get_glyph() in (G_NUMBER, G_FRACTION)]
+    else:
+        flag2 = glyph == G_BRACKET and bool(player.unpacked_of("Hamburger"))
+        if flag2:
+            magnets = [t for t in grid.available()
+                       if t.get_glyph() == G_BRACKET and glyphs.is_close_bracket(t.letter) != open_bracket]
     adj_num: list[Tile] = []
-    if flag2:
-        for t in grid.available():
-            if t.get_glyph() in (G_NUMBER, G_FRACTION):
-                adj_num.extend(a for a in adjacent_tiles(grid, t.x, t.y, player) if a.get_glyph() == G_LETTER)
+    for t in magnets:
+        adj_num.extend(a for a in adjacent_tiles(grid, t.x, t.y, player) if a.get_glyph() == G_LETTER)
     blue_ids = {id(t) for t in adj_blue}
     num_ids = {id(t) for t in adj_num}
 
@@ -176,12 +204,12 @@ def tile_for_item_scatter(
         if hit is not None:
             return hit
     if tile_type != NORMAL and glyph != G_NONE:
-        base = [t for t in pool if t.get_glyph() == G_LETTER and t.is_type(NORMAL)]
+        base = [t for t in pool if t.get_glyph() == G_LETTER and t.is_type(NORMAL) and not t.is_lowercase_letter()]
         hit = tiered(base, flag, flag2)
         if hit is not None:
             return hit
     if glyph != G_NONE and suited:
-        base = [t for t in pool if t.get_glyph() == G_LETTER and t.suit == SUIT_NONE]
+        base = [t for t in pool if t.get_glyph() == G_LETTER and t.suit == SUIT_NONE and not t.is_lowercase_letter()]
         hit = tiered(base, False, flag2)
         if hit is not None:
             return hit
@@ -191,7 +219,7 @@ def tile_for_item_scatter(
         if hit is not None:
             return hit
     if glyph != G_NONE:
-        base = [t for t in pool if t.get_glyph() == G_LETTER]
+        base = [t for t in pool if t.get_glyph() == G_LETTER and not t.is_lowercase_letter()]
         hit = tiered(base, False, flag2)
         if hit is not None:
             return hit
@@ -247,6 +275,165 @@ def knight_targets(grid: GridData, tile: Tile, player: "Player") -> list[Tile]:
         if t is not None and t is not tile:
             out.append(t)
     return out
+
+
+_KNIGHT_OFFSETS = ((1, 2), (-1, 2), (1, -2), (-1, -2), (2, 1), (-2, 1), (2, -1), (-2, -1))
+
+
+def knight_tiles(grid: GridData, x: int, y: int, wrap: bool = False) -> list[Tile]:
+    """``GetTilesAtKnightMoves`` (``wrap``: Hungry Snake's left / right edges)."""
+    out: list[Tile] = []
+    for dx, dy in _KNIGHT_OFFSETS:
+        nx = (x + dx) % grid.width if wrap else x + dx
+        t = grid.available_at(nx, y + dy) if grid.valid(nx, y + dy) else None
+        if t is not None:
+            out.append(t)
+    return out
+
+
+def edge_tiles(grid: GridData) -> list[Tile]:
+    """``GetEdgeTiles``."""
+    return [t for t in grid.available() if is_edge(t, grid)]
+
+
+def centre_tile(grid: GridData) -> Tile | None:
+    """``GetCentreTile`` (None when a side is even or the tile is gone)."""
+    if grid.width % 2 == 0 or grid.height % 2 == 0:
+        return None
+    return grid.available_at(grid.width // 2, grid.height // 2)
+
+
+# ---------------------------------------------------------------------------- domino moves
+
+_LUCKY_DICE_FACES = {1: (1, 2, 3), 2: (1, 2, 4), 3: (1, 2, 3), 4: (1, 4, 5), 5: (1, 4, 5), 6: (4, 5, 6)}
+
+
+def domino_link_values(tile: Tile, player: "Player") -> set[int]:
+    """``Tile.GetDominoLinkValues``: the numbers a domino half may match on this tile."""
+    out = {tile.get_value(player)}
+    g = tile.get_glyph()
+    if g == G_NUMBER:
+        out.add(tile.number)
+    elif g == G_FRACTION:
+        out.update(tile.fraction or ())
+    elif g == G_DICE:
+        out.add(glyphs.dice_pips(tile.letter))
+    elif g == G_ITEM and tile.item is not None:
+        if len(tile.item.components) == 1 and tile.item.level(0) > 1:
+            out.add(tile.item.level(0))
+        if tile.item.game_class == "LuckyDice":
+            out.update(_LUCKY_DICE_FACES.get(int(tile.item.fields.get("_diceNumber", 1)), ()))
+    return out
+
+
+class DominoEntry(NamedTuple):
+    """``DominoEntryData``: which entry of the previous domino this one continues (0 = a
+    chain start), whether it is turned, whether the chain's first domino is turned too."""
+
+    previous_path: int
+    flipped: bool
+    terminus_flipped: bool = False
+
+
+class DominoMove(NamedTuple):
+    """The domino part of a ``TileSelection``."""
+
+    tile: Tile
+    path1: DominoEntry | None = None
+    path2: DominoEntry | None = None
+    terminus_flipped: bool = False  # IsPriorDominoTerminusFlipped
+
+
+def valid_domino_entries(current: Tile, candidates: list[Tile], player: "Player") -> list[DominoMove]:
+    """``FilterInvalidDominoEntries``: moves from a non-domino tile. A domino needs a half that
+    is blank or matches ``current`` (a white tile accepts any)."""
+    if current.tile_type == WHITE:
+        return [DominoMove(t) for t in candidates]
+    link = domino_link_values(current, player)
+    out: list[DominoMove] = []
+    for t in candidates:
+        if t.get_glyph() != G_DOMINO:
+            out.append(DominoMove(t))
+            continue
+        a, b = glyphs.domino_values(t.letter)
+        p1 = DominoEntry(0, False) if a in link or a == 0 else None
+        p2 = DominoEntry(0, True) if a != b and (b in link or b == 0) else None
+        if p1 is not None or p2 is not None:
+            out.append(DominoMove(t, p1, p2))
+    return out
+
+
+def valid_domino_exits(last: DominoMove, candidates: list[Tile], used: list[Tile], player: "Player") -> list[DominoMove]:
+    """``GetValidDominoExits``: where a word standing on the domino ``last`` can go among
+    ``candidates`` (the caller drops wires that are not connected). ``last`` carries how the
+    domino was entered, which decides the half it exposes."""
+    v = glyphs.domino_values(last.tile.letter)
+    value = last.tile.get_value(player)
+    entered = [(k, e) for k, e in ((1, last.path1), (2, last.path2)) if e is not None]
+    exposed = [(k, v[0] if e.flipped else v[1]) for k, e in entered]
+    used_ids = {id(t) for t in used}
+    out: list[DominoMove] = []
+    for t in candidates:
+        if id(t) in used_ids:
+            continue
+        if t.get_glyph() != G_DOMINO:
+            link = domino_link_values(t, player)
+            if not entered:
+                if 0 in v:
+                    out.append(DominoMove(t, terminus_flipped=v[1] != 0))
+                elif v[1] in link:
+                    out.append(DominoMove(t))
+                elif v[0] in link:
+                    out.append(DominoMove(t, terminus_flipped=True))
+            elif any(n == 0 or n in link for _, n in exposed):
+                out.append(DominoMove(t))
+            continue
+        w = glyphs.domino_values(t.letter)
+        paths: list[DominoEntry | None] = [None, None]
+        if not entered:
+            # ``last`` starts the chain, so either of its halves may be the open one.
+            for side in (0, 1):
+                if side == 1 and w[0] == w[1]:
+                    continue
+                flipped = side == 1
+                if 0 in v:
+                    paths[side] = DominoEntry(0, flipped, v[1] != 0)
+                elif w[side] in v:
+                    paths[side] = DominoEntry(0, flipped, v[1] != w[side])
+                elif value == w[side] and t.get_value(player) in v:
+                    paths[side] = DominoEntry(0, flipped, v[1] != t.get_value(player))
+        else:
+            blank = False
+            for k, n in exposed:
+                if n == 0:
+                    paths = [DominoEntry(k, False), DominoEntry(k, True)]
+                    blank = True
+                    break
+                # The first entry takes one half only; the second may fill the other.
+                if paths[0] is None and n == w[0]:
+                    paths[0] = DominoEntry(k, False)
+                elif paths[1] is None and n == w[1]:
+                    paths[1] = DominoEntry(k, True)
+            if not blank:
+                side = 0 if paths[0] is None and value == w[0] else 1 if paths[1] is None and value == w[1] else None
+                # Base scores match each other: only the first entry that exists is tried.
+                if side is not None and exposed[0][1] == t.get_value(player):
+                    paths[side] = DominoEntry(exposed[0][0], side == 1)
+        if 0 in w:
+            turned = w[0] != 0
+            if paths[0] is None and paths[1] is None:
+                paths[0] = DominoEntry(0, turned)
+            elif paths[0] is None:
+                if (w[1] if paths[1].flipped else w[0]) != 0:
+                    paths[0] = DominoEntry(0, turned)
+            elif paths[1] is None and (w[1] if paths[0].flipped else w[0]) != 0:
+                paths[1] = DominoEntry(0, turned)
+        if paths[0] is not None or paths[1] is not None:
+            out.append(DominoMove(t, paths[0], paths[1]))
+    return out
+
+
+# ---------------------------------------------------------------------------- shuffle
 
 
 def shuffle(rng: Rng, items: list) -> list:

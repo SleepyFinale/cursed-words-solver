@@ -51,6 +51,13 @@
       "unlock_item": "can_of_beans",
       "steam_achievement": "ACH_CHROMATIC_ABERRATION"
     },
+    "key_to_the_basement": {
+      "wiki_name": "Key To The Basement",
+      "game_class": "CursedClubhouseChallenge",
+      "effect_class": "board_gen",
+      "elite_quest": false,
+      "steam_achievement": "ACH_UNLOCK_THE_BASEMENT"
+    },
     "cursophobia": {
       "wiki_name": "Cursophobia",
       "game_class": "Cursophobia",
@@ -66,6 +73,30 @@
       "elite_quest": false,
       "unlock_item": "head_trauma",
       "steam_achievement": "ACH_DECISION_PARALYSIS"
+    },
+    "oops_all_glitch": {
+      "wiki_name": "Oops All Glitch!",
+      "game_class": "DLCBeansUnlock",
+      "effect_class": "board_gen",
+      "elite_quest": false
+    },
+    "containment_protocol": {
+      "wiki_name": "Containment Protocol",
+      "game_class": "DLCHumanBoyUnlock",
+      "effect_class": "search_filter",
+      "elite_quest": false
+    },
+    "bargain_hunter": {
+      "wiki_name": "Bargain Hunter",
+      "game_class": "DLCMegUnlock",
+      "effect_class": "shop_only",
+      "elite_quest": false
+    },
+    "prickly_customer": {
+      "wiki_name": "Prickly Customer",
+      "game_class": "DLCSandyUnlock",
+      "effect_class": "shop_only",
+      "elite_quest": false
     },
     "do_not_pass_go": {
       "wiki_name": "Do Not Pass Go",

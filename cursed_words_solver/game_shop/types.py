@@ -24,6 +24,17 @@ class ItemTag(StrEnum):
     CARDS_BUILD = "CardsBuild"
     BIG_NUMBERS_BUILD = "BigNumbersBuild"
     SCATTERED_ITEMS_BUILD = "ScatteredItemsBuild"
+    # DLC
+    LOWERCASE_BUILD = "LowerCaseBuild"
+    DICE_BUILD = "DiceBuild"
+    DOMINO_BUILD = "DominoBuild"
+    HYPER_CURSED_BUILD = "HyperCursedBuild"
+    WIRE_BUILD = "WireBuild"
+    ZODIAC_MIXED_BUILD = "ZodiacMixedBuild"
+    ZODIAC_SPECIFIC_BUILD = "ZodiacSpecificBuild"
+    BRACKETS_BUILD = "BracketsBuild"
+    NEGATIVE_NUMBERS_BUILD = "NegativeNumbersBuild"
+    FOREVER_TILE_BUILD = "ForeverTileBuild"
 
 
 class ItemFunction(StrEnum):
@@ -63,6 +74,16 @@ BUILD_TAG_LABELS: dict[ItemTag, str] = {
     ItemTag.BIG_NUMBERS_BUILD: "BIG NUMBERS",
     ItemTag.SCATTERED_ITEMS_BUILD: "ITEMS",
     ItemTag.NO_BUILD: "NO BUILD",
+    ItemTag.LOWERCASE_BUILD: "LOWERCASE",
+    ItemTag.DICE_BUILD: "DICE",
+    ItemTag.DOMINO_BUILD: "DOMINOES",
+    ItemTag.HYPER_CURSED_BUILD: "HYPER CURSE",
+    ItemTag.WIRE_BUILD: "WIRE",
+    ItemTag.ZODIAC_MIXED_BUILD: "ZODIAC",
+    ItemTag.ZODIAC_SPECIFIC_BUILD: "ZODIAC",
+    ItemTag.BRACKETS_BUILD: "BRACKETS",
+    ItemTag.NEGATIVE_NUMBERS_BUILD: "NEGATIVE NUMBERS",
+    ItemTag.FOREVER_TILE_BUILD: "FOREVER TILES",
 }
 
 FUNCTION_TAG_MAP: dict[ItemFunction, frozenset[ItemFunctionTag]] = {

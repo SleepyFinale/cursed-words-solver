@@ -74,6 +74,79 @@
     {
       "name": "HumanHands",
       "overrides": []
+    },
+    {
+      "name": "TennisBall",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "StartOfEncounterSetUp"
+      ]
+    },
+    {
+      "name": "EvilMonkey",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ]
+    },
+    {
+      "name": "Sparkles",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "StartOfEncounterSetUp"
+      ]
+    },
+    {
+      "name": "Tram",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "Thermometer",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "MagnifyingGlass",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "LightBulb",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "Conifer",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "NestingDolls",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ]
+    },
+    {
+      "name": "DepartmentStore",
+      "overrides": []
+    },
+    {
+      "name": "PrismaticCrystal",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "<ApplyStartOfGridEffect>b__4_0"
+      ]
     }
   ]
 }

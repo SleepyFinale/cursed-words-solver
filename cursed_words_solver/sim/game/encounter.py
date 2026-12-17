@@ -12,11 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
+from cursed_words_solver.engine.model import DICE_NUMBER, G_DICE, G_DOMINO, domino_values
 from cursed_words_solver.sim.game import core as C
 from cursed_words_solver.sim.game.core import GridData, Rng, Tile
 from cursed_words_solver.sim.game.grid_util import GenCtx, add_tile_to_array, remove_tile_from_array
 from cursed_words_solver.sim.game.gridgen import generate_grid
 from cursed_words_solver.sim.game.items import Item, make_item
+from cursed_words_solver.sim.game.items_dlc_b import consumable_placed
 from cursed_words_solver.sim.game.player import (
     GRIDS_PER_ROUND,
     GRID_DIMENSION,
@@ -52,6 +56,8 @@ _STATE_TO_FIELD = {
 }
 _COUNT_FIELD = {"Neapolitan": "MulticolouredWordsSubmitted", "CreakyChair": "MulticolouredWordsSubmitted"}
 _BONUS_FIELD = {"Lollipop": "Bonus"}
+# FlashyFountainPen.ApplyWordBonus.
+_PEN_COLOURS = ("red", "blue", "void", "shiny", "purple", "gold", "white", "cactus", "green", "pink", "glitch")
 
 
 def write_back_state(item: Item, state: dict[str, Any]) -> None:
@@ -61,6 +67,8 @@ def write_back_state(item: Item, state: dict[str, Any]) -> None:
             field_name = _COUNT_FIELD.get(item.game_class, "Count")
         elif key == "bonus":
             field_name = _BONUS_FIELD.get(item.game_class, "WordScoreBonus")
+        elif key.startswith("f:"):  # DLC hooks keep counters under their game field name
+            field_name = key[2:]
         if field_name and field_name != "?":
             item.fields[field_name] = value
 
@@ -109,6 +117,8 @@ class Encounter:
         self.michael_draft: list[BossModifier] | None = None
         self.finale = False
         self.run_won = False
+        # IsBoonOfTheBatActive: read once, when the scene starts (here for imported encounters)
+        self.bat_active = bool(self.player.unpacked_of("BoonOfTheBat"))
 
     # ------------------------------------------------------------------ queries
 
@@ -129,13 +139,16 @@ class Encounter:
         if self.player.run.challenge_is("CallOfTheVoid"):
             w += 1
             h += 1
-        bat = self.boss("SmallGrid")
-        if bat is not None:
-            for i in range(bat.floor_mod + 1):
+        small = self.boss("SmallGrid")
+        if small is not None:
+            for i in range(small.floor_mod + 1 + (3 if self.bat_active else 0)):
                 if i % 2 == 0:
                     h -= 1
                 else:
                     w -= 1
+        elif self.bat_active:
+            w -= 2
+            h -= 2
         return w, h
 
     @property
@@ -148,12 +161,12 @@ class Encounter:
         """``EncounterController.Start`` + ``GameSetup``."""
         player, run = self.player, self.player.run
         if run.node == Node.ENCOUNTER_FIRST:
-            if run.stage == 1:
-                player.piggy_bank = 0
-            else:
-                self.piggy_savings = 2 * player.piggy_bank
-                player.piggy_bank = 0
-                player.change_money(self.piggy_savings)
+            if run.stage == 1 and run.challenge_is("DLCBeansUnlock") and player.pin is not None:
+                player.pin.relevant_colours = [C.GLITCH] * len(player.pin.relevant_colours)
+            self.piggy_savings = 2 * run.piggy_bank
+            run.piggy_bank = 0
+            player.change_money(self.piggy_savings)
+        self.bat_active = bool(player.unpacked_of("BoonOfTheBat"))
         self.entered_with_no_money = player.money == 0
         self.setup()
 
@@ -215,7 +228,8 @@ class Encounter:
                 total += player.pin.var(1) - 1
             overhand = next((s for s in player.stickers if s is not None and s.game_class == "Overhand"), None)
             if overhand is not None and player.is_overhand_target(diya):
-                total += overhand.var(0)
+                total += max(0, overhand.var(0))
+        total -= len(player.unpacked_of("BoonOfTheBadger"))
         if run.asc(7):
             total -= 1
         self.total_grids = total
@@ -252,8 +266,8 @@ class Encounter:
     def _apply_viz(self, g: GenCtx) -> None:
         """``ShowGridGenerationViz`` side effects."""
         player = self.player
-        if g.money_change:
-            player.change_money(g.money_change)
+        for change in g.money_changes:  # one ChangeMoney per grid step (Piggy Bank counts, earnings)
+            player.change_money(change)
         for k, v in g.earnings.items():
             self.earnings[k] = self.earnings.get(k, 0) + v
         self.rerolls += g.rerolls_change
@@ -298,9 +312,32 @@ class Encounter:
         for fan in player.unpacked_of("Fan"):
             if fan.relevant_colours:
                 static.extend(t for t in self.grid.available() if t.is_type(fan.relevant_colours[0]))
+        self._reroll_hooks()
         g = self._gen(True, static or None)
         self._apply_viz(g)
         return True
+
+    def _reroll_hooks(self) -> None:
+        """Items that look at the grid being rolled away (``GenerateGrid`` with ``isReroll``)."""
+        player = self.player
+        yin_yangs, horses = player.unpacked_of("YinYang"), player.unpacked_of("Racehorse")
+        if yin_yangs or horses:
+            dice = dominoes = 0
+            for t in self.grid.available():
+                if t.get_glyph() == G_DICE:
+                    dice += DICE_NUMBER.get(t.letter, 0)
+                elif t.get_glyph() == G_DOMINO:
+                    dominoes += sum(domino_values(t.letter))
+            for it in yin_yangs:
+                it.fields["PreviousPipCount"] = dice + dominoes
+            for it in horses:
+                left = int(it.fields.get("RemainingRerolls", 1))
+                if left > 0:
+                    it.fields["AccumulatedValue"] = int(it.fields.get("AccumulatedValue", 0)) + dice
+                    it.fields["RemainingRerolls"] = left - 1
+        for _ in player.unpacked_of("Yoyo"):  # Yoyo.MakeRerollCheck
+            if self.rng.range(0, 100) == 0:
+                player.change_money(-player.money)
 
     # ------------------------------------------------------------------ actions
 
@@ -318,6 +355,7 @@ class Encounter:
         # ItemReorderController: picking up a rack tile rolls Piece of Cake (50% to keep it).
         src.safe_from_destruction = bool(player.unpacked_of("PieceOfCake")) and self.rng.range(0, 2) == 0
         new = src.get_copy(True)
+        consumable_placed(player, src, new)  # Paintbrush, cactus growth
         new.x, new.y = target.x, target.y
         run = player.run
         if run.challenge_is("SupplyAndDemand") and run.stats.words_submitted:
@@ -360,14 +398,48 @@ class Encounter:
 
     # ------------------------------------------------------------------ scoring
 
-    def score_preview(self, path: list[tuple[int, int]], words: list[str]) -> "EngineResult":
-        from cursed_words_solver.engine.calc import EnginePlan
-        from cursed_words_solver.sim.game.bridge import board_and_loadout, coords_to_index
+    def score_preview(self, path: list[tuple[int, int]], words: list[str], memo: dict | None = None) -> "EngineResult":
+        """``memo``: a dict shared by copies of one state (see ``submit``); the engine plan of
+        that state is built by the first and reused by the rest (scoring does not change a plan).
+        Random effects (dice) are at their expected value; ``submit`` samples them."""
+        plan = self._plan(memo)
+        idx, words = self._path_index(path), [w.lower() for w in words]
+        sub = split_words(plan, idx, words)
+        return plan.score(idx, " ".join(words), words=words, groups=sub.all_groups() if sub is not None else None)
 
-        board, loadout = board_and_loadout(self)
-        plan = EnginePlan.build(board, loadout)
-        idx = [coords_to_index(self, x, y) for x, y in path]
-        return plan.score(idx, " ".join(words), words=[w.lower() for w in words])
+    def _path_index(self, path: list[tuple[int, int]]) -> list[int]:
+        from cursed_words_solver.sim.game.bridge import coords_to_index
+
+        return [coords_to_index(self, x, y) for x, y in path]
+
+    def _plan(self, memo: dict | None = None):
+        """The engine plan of the current state (``memo``: see ``score_preview``)."""
+        from cursed_words_solver.engine.calc import EnginePlan
+        from cursed_words_solver.sim.game.bridge import board_and_loadout
+
+        plan = memo.get("plan") if memo is not None else None
+        if plan is None:
+            board, loadout = board_and_loadout(self)
+            plan = EnginePlan.build(board, loadout)
+            if memo is not None:
+                memo["plan"] = plan
+        return plan
+
+    def _score_submit(self, path, words: list[str], tiles: list[Tile], memo: dict | None):
+        """(engine result with sampled dice, ``Submitted`` or None) for ``submit``."""
+        from cursed_words_solver.engine.dlc_items import RNG_CLASSES
+
+        plan = self._plan(memo)
+        idx = self._path_index(path)
+        sub = split_words(plan, idx, words)
+        held = self.player.all_items_including_nested() + [t.item for t in tiles if t.item is not None]
+        # The plan may be shared between copies (memo): the Rng is this game's, for this call only.
+        plan.rng = self.rng if any(i.game_class in RNG_CLASSES for i in held) else None
+        try:
+            result = plan.score(idx, " ".join(words), words=words, groups=sub.all_groups() if sub is not None else None)
+        finally:
+            plan.rng = None
+        return result, sub
 
     def _settle_glitch(self, tiles: list[Tile]) -> None:
         """``ScoreCalculation.SettleGlitchTiles``."""
@@ -378,7 +450,7 @@ class Encounter:
                 continue
             t.tile_type = types[rng.range(0, len(types))]
             suited = rng.range(0, 4) < 1
-            kind = rng.range(0, 8)
+            kind = rng.range(0, 7)
             if suited:
                 t.set_suit(C.random_card_suit(rng))
             if kind == 0:
@@ -392,16 +464,20 @@ class Encounter:
             elif kind == 4:
                 t.set_glyph(C.G_BLANK)
             elif kind == 5:
-                t.set_to_random_item(rng, self.player)
-            elif kind == 6:
                 t.set_to_random_chess(rng)
-            elif kind == 7:
+            elif kind == 6:
                 t.set_glyph(C.G_CARD)
                 t.set_suit(C.SUIT_JOKER)
             t.was_glitch = True
 
     def submit(self, path: list[tuple[int, int]], words: list[str]) -> SubmitResult:
-        """``SubmitWord`` → ``ShowScoreCalculation`` → ``TryGoToNextGrid``."""
+        """``SubmitWord`` → ``ShowScoreCalculation`` → ``TryGoToNextGrid``.
+
+        ``_preview_memo`` (set by the caller, consumed here): copies of one state that each
+        submit a word straight away (the action builder's afterstates) share the engine plan
+        of that state. It is used only while the board and loadout still are that state's:
+        not after Capybara reorders the items or a Glitch tile on the path settles."""
+        memo = self.__dict__.pop("_preview_memo", None)
         if not self.can_submit:
             raise RuntimeError("cannot submit now")
         player, run, rng = self.player, self.player.run, self.rng
@@ -415,13 +491,18 @@ class Encounter:
             return self._submit_finale(tiles, words, money_before)
 
         capy = self.boss("RandomiseItemOrder")
-        if capy is not None:
-            player.randomise_item_order(rng, capy.floor_mod == 2)
+        boon = bool(player.unpacked_of("BoonOfTheCapybara"))
+        if capy is not None or boon:
+            player.randomise_item_order(rng, boon or capy.floor_mod == 2)
+            memo = None
+        glitched = any(t.is_type(C.GLITCH) for t in tiles)
+        if glitched:
+            memo = None
         self._settle_glitch(tiles)
 
         # The engine applies Cable Car to its copies of the path's scattered stickers
         # (captures are pre-submit), so persist the upgrade only after scoring.
-        result = self.score_preview(path, words)
+        result, sub = self._score_submit(path, words, tiles, memo)
         cable_cars = len(player.unpacked_of("CableCar"))
         if cable_cars:
             for t in tiles:
@@ -437,13 +518,28 @@ class Encounter:
 
         values = [t.get_value(player) for t in tiles]
         wobbly = [t.is_variable_letter(player) for t in tiles]
+        if sub is not None:
+            upper, lower = sub.words, sub.lower_words
+            pos = {i: k for k, i in enumerate(self._path_index(path))}
+            groups = [sorted(pos[i] for i in g) for g in sub.all_groups()]
+        else:
+            all_lower = bool(tiles) and all(getattr(t, "lowercase", False) for t in tiles)
+            upper, lower = ([], words) if all_lower else (words, [])
+            groups = []
         hw = HistoricWord(
-            tiles=tiles, words=words, skipped=False, score=score, remainder=new_remaining,
+            tiles=tiles, words=list(upper), skipped=False, score=score, remainder=new_remaining,
             submitted_round=self.grids_generated, dims=(self.grid.width, self.grid.height),
-            wobbly=wobbly, values=values,
+            wobbly=wobbly, values=values, lower_words=list(lower), groups=groups,
         )
         self.previous_words.append(hw)
         run.stats.words_submitted.append(hw)
+
+        for t in tiles:  # ShowScoreCalculation: forever tiles lock into the custom bag
+            if getattr(t, "forever", False):
+                locked = t.get_copy(False)
+                locked.forever = False
+                locked.custom_bag = True
+                run.custom_bag_tiles.append(locked)
 
         self._apply_step_effects(result, tiles, words)
         self._post_submit_items(result, tiles, words)
@@ -452,98 +548,112 @@ class Encounter:
         res = SubmitResult(
             score=score, words=words, remaining_target=new_remaining,
             money_before=money_before, money_after=player.money,
-            nondeterministic=result.nondeterministic, steps=result.steps,
+            nondeterministic=result.nondeterministic or glitched, steps=result.steps,
         )
         self._try_next_grid(res)
         res.money_after = player.money
         return res
 
     def _apply_step_effects(self, result: "EngineResult", tiles: list[Tile], words: list[str]) -> None:
-        """Per-step money, piggy bank, rack and inventory changes (``DisplayScoreSteps``)."""
-        player, rng = self.player, self.rng
+        """Item counters, the rack, then per step money, wallet, added item and sticker upgrade
+        (``CalculateOverallScore``'s own changes, then ``DisplayScoreSteps``)."""
+        player, rng, run = self.player, self.rng, self.player.run
         steps = result.steps
+        owned_at_start = {i.game_class for i in player.all_items()}
         # Piggy bank: pink tiles bank $1 each while money remains (after currency).
         pinks = sum(1 for t in tiles if t.tile_type == C.PINK)
         if pinks:
             m = player.money
             fox = self.boss("StealsMoney")
-            if fox is not None and m > 0:
+            # an odd number of Hourglasses applies the bosses after the items
+            if (fox is not None and m > 0 and not player.colour_cash_mode
+                    and len(player.unpacked_of("Hourglass")) % 2 == 0):
                 m = max(m - fox.floor_mod, 0)
             kokeshi = bool(player.unpacked_of("KokeshiDolls"))
             for t in tiles:
                 if t.get_glyph() == C.G_CURRENCY:
                     m += C.LETTER_VALUES.get(C.CURRENCY_LETTERS.get(t.letter, ""), 1) if kokeshi else 1
-            player.piggy_bank += min(pinks, m)
-        if steps:
-            final_money = int(steps[-1].money)
-            if final_money != player.money:
-                player.change_money(final_money - player.money)
-        # Persistent counters on inventory items.
+            run.piggy_bank += min(pinks, max(m, 0))
+        # Persistent counters on inventory items (and the items they hold).
         by_slug: dict[str, Item] = {}
         for it in player.all_items(for_comparison=True):
             by_slug.setdefault(it.slug, it)
-        for slug, state in (result.final_states or {}).items():
+        for slug, state in result.final_states.items():
             it = by_slug.get(slug)
-            if it is not None and isinstance(state, dict):
+            if it is not None:
                 write_back_state(it, state)
-        # Rack-changing items, in scoring order (scattered path items, then inventory).
-        order: list[Item] = [t.item for t in tiles if t.get_glyph() == C.G_ITEM and t.item is not None]
-        order += player.all_items()
+        for slug, rows in result.final_nested.items():
+            it = by_slug.get(slug)
+            held = [n for n in it.nested_items() if n is not None] if it is not None else []
+            if [n.game_class for n in held] == [cls for cls, _ in rows]:
+                for n, (_, state) in zip(held, rows):
+                    write_back_state(n, state)
         rack = list(player.consumables)
-        took_first = False
-        for it in order:
-            cls = it.game_class
-            if cls == "HiVisJacket":
-                held = [t for t in rack if t is not None]
-                if held:
-                    rack = remove_tile_from_array(player, held[rng.range(0, len(held))], False, rack)
-            elif cls == "BarOfSoap" and tiles:
-                types = []
-                for t in tiles:
-                    if t.tile_type != C.NORMAL and t.tile_type not in types:
-                        types.append(t.tile_type)
-                for _ in types:
-                    blank = Tile()
-                    blank.tile_type = it.relevant_colours[0] if it.relevant_colours else C.SHINY
-                    blank.set_glyph(C.G_BLANK)
-                    rack = add_tile_to_array(player, blank, rack)
-            elif cls == "GoldenRecord" and tiles:
-                cp = tiles[rng.range(0, len(tiles))].get_copy(True)
-                cp.already_on_rack = False
-                rack = add_tile_to_array(player, cp, rack)
-            elif cls == "JollyRoger" and not took_first:
-                took_first = True
-                taken = _first_take(self, tiles)
-                if taken is not None:
-                    cp = taken.get_copy(True)
-                    cp.already_on_rack = False
-                    rack = add_tile_to_array(player, cp, rack)
-            elif cls == "Microphone":
-                add_cls = microphone_item(words, player)
-                if add_cls and add_cls not in {i.game_class for i in player.all_items()}:
-                    player.add_item(make_item(add_cls), rng)
+        for step in steps:
+            for op in step.rack_ops:
+                rack = self._rack_op(op, rack, tiles)
         player.consumables = rack
+        # steps[0] too: with no boss or currency step before it, the wallet step rides on it
+        for step in steps:
+            change = int(step.money) - player.money
+            if change:
+                player.change_money(change)
+            if step.wallet_remove:
+                player.subtract_colour_cash([C.NORMAL] * step.wallet_remove)
+            if step.wallet_add and player.colour_cash_mode:
+                player.add_colour_cash(step.wallet_add)
+            if step.upgrade_class:
+                sticker = next((s for s in player.stickers_list() if s.game_class == step.upgrade_class), None)
+                if sticker is not None:
+                    sticker.upgrade(0, rng=rng, player=player)
+                    sticker.times_upgraded += 1
+        path_items = [t.item for t in tiles if t.get_glyph() == C.G_ITEM and t.item is not None]
+        if any(i.game_class == "Microphone" for i in path_items + player.all_items_including_nested()):
+            add_cls = microphone_item(words, player)
+            if add_cls and add_cls not in owned_at_start:
+                player.add_item(make_item(add_cls), rng)
+
+    def _rack_op(self, op: tuple, rack: list, tiles: list[Tile]) -> list:
+        """One ``Step.rack_ops`` entry applied to the rack (``PlayerConsumableTiles``)."""
+        from cursed_words_solver.sim.game.bridge import index_to_coords
+
+        player, rng, kind = self.player, self.rng, op[0]
+        if kind == "remove_random":
+            held = [t for t in rack if t is not None]
+            return remove_tile_from_array(player, held[rng.range(0, len(held))], False, rack) if held else rack
+        if kind == "blank":
+            new = Tile()
+            new.tile_type = op[1]
+            new.set_glyph(C.G_BLANK)
+        elif kind == "domino":
+            new = Tile()
+            new.set_random_domino(rng)
+        else:
+            src = tiles[rng.range(0, len(tiles))] if kind == "copy_random" else self.grid.at(*index_to_coords(self, op[1]))
+            if src is None:
+                return rack
+            new = src.get_copy(True)
+            new.already_on_rack = False
+            new.custom_bag = False
+            new.forever = False
+        return add_tile_to_array(player, new, rack)
 
     def _post_submit_items(self, result: "EngineResult", tiles: list[Tile], words: list[str]) -> None:
         """Accumulator items the engine does not track (Bar Chart, Book of Openings, ...)."""
         player, run = self.player, self.player.run
         single = words[0] if len(words) == 1 else None
-        for it in player.all_items_including_nested():
+        path_items = [t.item for t in tiles if t.get_glyph() == C.G_ITEM and t.item is not None]
+        for it in path_items + player.all_items_including_nested():
             cls = it.game_class
-            if cls == "BarChart" and single in it.WORDS:
-                it.fields["NumbersFound"][it.WORDS.index(single)] += 1
-            elif cls == "ChessStrategyGuide" and single in it.WORDS:
-                it.fields["PiecesFound"][it.WORDS.index(single)] += 1
-            elif cls == "FlashyFountainPen" and single is not None:
-                order = ("red", "blue", "void", "shiny", "purple", "gold", "white", "cactus", "green", "pink", "glitch")
-                for colour in order:
-                    if single == colour:
-                        if colour == "pink" and run.challenge is not None:
-                            break
-                        it.fields[it.FIELD[colour]] += 1
-                        if colour in ("purple", "gold", "white", "cactus", "green", "pink"):
-                            run.add_available_colour(colour)
-                        break
+            if cls in ("BarChart", "ChessStrategyGuide") and single in it.WORDS:
+                counts = it.fields["NumbersFound" if cls == "BarChart" else "PiecesFound"]
+                counts[it.WORDS.index(single)] += _stamp_applications(player, it)
+            elif cls == "HoroscopeWriter":
+                it.count_word(single, _stamp_applications(player, it))
+            elif cls == "FlashyFountainPen" and single in _PEN_COLOURS:
+                it.fields[it.FIELD[single]] += _stamp_applications(player, it)
+                if single in ("purple", "gold", "white", "cactus", "green", "pink"):
+                    run.add_available_colour(single)
             elif cls == "MichaelsBook":
                 cur = str(it.fields.get("CurrentWord", "")).lower()
                 if cur and cur in words:
@@ -584,6 +694,7 @@ class Encounter:
                 m.summoned_defeated = True
                 self.finale = True
                 self.bosses = [m]
+                run.custom_bag_tiles = []  # TransitionMichaelGridIn
                 return
             if run.is_final_stage() and (run.ascension < 1 or player.has_faced_uncursed_boss):
                 self.won = True
@@ -603,14 +714,23 @@ class Encounter:
                 player.stamps = [None] * 5
                 player.change_money(refund)
             dnpg = run.challenge_is("DoNotPassGo")
+            before = player.money
+            if self.rerolls > 0:
+                for _ in player.unpacked_of("StrawberrySwirl"):
+                    player.change_money(self.rerolls)
+            stickers = player.stickers_list()
+            if stickers:
+                for _ in player.unpacked_of("Rosette"):
+                    player.change_money(max(s.level(0) for s in stickers))
             unused = self.remaining_grids
             boss = run.node == Node.BOSS
             interest = 0
             dragons = player.unpacked_of("Dragon")
             if dragons:
                 basis = player.money + (0 if dnpg else 10 + unused * 2 + (5 if boss else 0))
-                interest = len(dragons) * int(float(basis) * 0.1)
-            before = player.money
+                interest = len(dragons) * int(np.floor(np.float32(basis) * np.float32(0.1)))
+            # Boon of the Badger's x4 for unused grids and the Ogre bonus are only shown on the
+            # reward list (RewardsController pays nothing); the money paid is x2.
             if not dnpg:
                 player.change_money(10 + unused * 2)
                 if boss:
@@ -652,20 +772,43 @@ class Encounter:
 # ---------------------------------------------------------------------------- helpers
 
 
-def _first_take(enc: Encounter, tiles: list[Tile]) -> Tile | None:
-    """First chess take on the path (Jolly Roger copies the taken piece)."""
-    for i in range(1, len(tiles)):
-        prev, cur = tiles[i - 1], tiles[i]
-        if prev.get_glyph() == C.G_CHESS and cur.get_glyph() == C.G_CHESS and (cur.white != prev.white or enc.player.unpacked_of("KingOfTheBridge")):
-            return cur
-    return None
+def split_words(plan, path: list[int], words: list[str]):
+    """``SubmittedWords`` (``dlc_rules.Submitted``) of a submit known by its path and its words,
+    or None when the one word is the whole path (or the words do not split the path).
+
+    The submit validator run with only these words as the dictionary: it tries the splits in
+    the same order as with the full one, so it finds the same split."""
+    tiles = plan.grid.tiles
+    if len(words) < 2 and not any(tiles[i].is_lowercase_letter() for i in path):
+        return None
+    from cursed_words_solver.engine.dlc_rules import WordRules
+    from cursed_words_solver.engine.trie import CsrTrie
+
+    honeypot = "Honeypot" in (plan.inventory_classes if plan.inventory_classes is not None else plan.item_classes)
+    rules = WordRules(plan, CsrTrie.from_words(sorted(set(words))), [], 1, len(path))
+    sub = rules.concatenated(list(path), len(path)) if honeypot else rules.upper_lower(list(path))
+    return sub if sub is not None and sub.all_words() == words else None
+
+
+def _stamp_applications(player, item: Item) -> int:
+    """How often ``CalculateOverallScore`` applies a stamp (Right Hand, Overhand repeats)."""
+    n = 1
+    if player.is_hb_favourite_stamp(item) and player.pin is not None and len(player.pin.components) > 1:
+        n += max(0, player.pin.var(1) - 1)
+    # The game reads the repeats from GetStickers(): under Playing Favourites an Overhand that is
+    # not the favourite is not in it.
+    over = next((s for s in player.stickers_list() if s.game_class == "Overhand"), None)
+    if over is not None and player.is_overhand_target(item):
+        n += max(0, over.var(0))
+    return n
 
 
 def rollercoaster_check(player, rng: Rng) -> None:
-    """``Rollercoaster.MakeRollercoasterCheck``: 1 in 10 upgrades a random upgradeable sticker."""
+    """``Rollercoaster.MakeRollercoasterCheck``: 1 in 10 upgrades a random sticker (no upgrade
+    limit), never Human Boy's Left Hand."""
     if rng.range(0, 10) != 0:
         return
-    cands = [s for s in player.stickers_list(for_comparison=True) if s.can_be_upgraded(player.max_upgrade_count(s))]
+    cands = [s for s in player.stickers_list(for_comparison=True) if s.game_class != "LeftHumanHand"]
     if cands:
         pick = cands[rng.range(0, len(cands))]
         pick.upgrade(0, rng=rng, player=player)

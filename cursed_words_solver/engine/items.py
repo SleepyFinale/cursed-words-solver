@@ -111,6 +111,12 @@ def _distinct_colours(tiles: list[ETile]) -> list[str]:
     return seen
 
 
+def rng_range(rng, lo: int, hi: int) -> int:
+    """``Random.Range(lo, hi)`` on the simulator's ``Rng`` or a ``random.Random``."""
+    fn = getattr(rng, "range", None)
+    return fn(lo, hi) if fn is not None else rng.randrange(lo, hi)
+
+
 def _is_take(ctx: Ctx, i: int) -> bool:
     return ctx.sels[i].method in (SEL_TAKE, SEL_EN_PASSANT)
 
@@ -270,6 +276,8 @@ def _error_tile(inst, step, i, ctx):
     if hit:
         inst.state["glitch_used"] = inst.state.get("glitch_used", 0) + 1
         ctx.nondeterministic = True  # 10% chance to break per tile
+        if ctx.rng is not None and rng_range(ctx.rng, 0, 10) == 0:
+            inst.state["broken"] = True
 
 
 @tile("FishCake")
@@ -291,6 +299,8 @@ def _jolly_roger(inst, step, i, ctx):
             return
     if _is_take(ctx, i):
         step.consumables = min(10, step.consumables + 1)
+        taken = ctx.sels[i].en_passant or ctx.tiles[i]
+        step.rack_ops += (("copy", taken.idx),)
 
 
 @tile("Kangaroo")
@@ -519,7 +529,10 @@ def _baby_bottle(inst, step, ctx):
 @word("BarOfSoap")
 def _bar_of_soap(inst, step, ctx):
     if ctx.tiles:
-        step.consumables = min(10, step.consumables + len(_distinct_colours(ctx.tiles)))
+        n = len(_distinct_colours(ctx.tiles))
+        step.consumables = min(10, step.consumables + n)
+        if n:
+            step.rack_ops += (("blank", inst.colours[0] if inst.colours else SHINY),) * n
 
 
 @word("BaseCamp")
@@ -831,6 +844,7 @@ def _slide(inst, step, ctx):
 def _golden_record(inst, step, ctx):
     if ctx.tiles:
         step.consumables = min(10, step.consumables + 1)
+        step.rack_ops += (("copy_random",),)
 
 
 @word("GraduationCap")
@@ -891,6 +905,7 @@ def _hi_vis(inst, step, ctx):
     if step.consumables > 0:
         _mult(step, 100 + inst.var() * step.consumables)
         step.consumables -= 1
+        step.rack_ops += (("remove_random",),)
 
 
 @word("HungryHippo")

@@ -15,15 +15,20 @@ picked boss / pin there 100% of the time), and shops no longer list sell-and-buy
 
 from __future__ import annotations
 
+import copy
+import gc
 import math
+import os
+import pickle
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from cursed_words_solver.sim.game.agent import Action, apply, clears, clone, determinize, submit_action
-from cursed_words_solver.sim.game.features import _counter
+from cursed_words_solver.sim.game.agent import (CHECK_SNAPSHOT, Action, Snapshot, apply, clears, clone, determinize,
+                                                restore, snapshot, submit_action, verify_snapshot)
+from cursed_words_solver.sim.game.features import _counter, layout
 
 if TYPE_CHECKING:  # pragma: no cover
     from cursed_words_solver.sim.game.agent import Candidates
@@ -34,8 +39,8 @@ ACTION_TYPES = ("submit", "skip", "reroll_grid", "place", "discard", "sell", "mo
 ATYPE = {k: i for i, k in enumerate(ACTION_TYPES)}
 N_ACTION_TYPES = len(ACTION_TYPES)
 ANYTIME = ("sell", "move", "discard")
-LEGACY_ACTION = (38,)   # n_action_features() of older layouts (obs v1-v3), for model.upgrade_config
-LEGACY_ACTION_BY_OBS = {1: 38, 2: 38, 3: 38}   # action width rl.exit / teacher shards of each obs version have
+LEGACY_ACTION = (38, 54)   # n_action_features() of older layouts (obs v1-v3, v4), for model.upgrade_config
+LEGACY_ACTION_BY_OBS = {1: 38, 2: 38, 3: 38, 4: 54}   # action width rl.exit / teacher shards of each obs version have
 HH_SIDES = ("l", "r")
 
 
@@ -57,7 +62,9 @@ def action_columns() -> dict[str, int]:
     # v4: Human Hands pin upgrade: the favourite on that side (Left Hand -> the sticker left of
     # it, Right Hand -> the stamp right of it): exists / is a padlock / its level / its slot
     names += [f"hh_{s}_{k}" for s in HH_SIDES for k in ("exists", "padlock", "level", "slot")]
-    return {n: i for i, n in enumerate(names)}
+    # v5: colour cash (Beans 2 pays in colours; ``cost`` stays the money price, money_after 0)
+    names += ["colour_cost_n", "affordable_colours", "colours_after", "d_colours"]
+    return {n: i for i, n in enumerate(layout("action", names))}
 
 
 def n_action_features() -> int:
@@ -97,7 +104,11 @@ def _slg(x: float) -> float:
 
 def summary(game: "Game") -> np.ndarray:
     """Visible build summary used for action deltas."""
-    p = game.player
+    return player_summary(game.player)
+
+
+def player_summary(p) -> np.ndarray:
+    """``summary`` of a player (all it reads)."""
     owned = [it for it in list(p.stickers) + list(p.stamps) if it is not None]
     levels = sum(it.level(0) for it in owned if it.components) + (p.pin.level(0) + p.pin.level(1) if p.pin is not None and len(p.pin.components) == 2 else 0)
     ctr = sum(_counter(it.fields) for it in owned)
@@ -107,7 +118,37 @@ def summary(game: "Game") -> np.ndarray:
         sv = 0
     rack = sum(t is not None for t in p.consumables)
     free = sum(s is None for s in p.stickers) + sum(s is None for s in p.stamps)
-    return np.array([p.money, levels, math.log1p(ctr), len(owned), rack, sv, free], dtype=np.float64)
+    return np.array([p.money, levels, math.log1p(ctr), len(owned), rack, sv, free,
+                     len(getattr(p, "colour_cash", None) or ())], dtype=np.float64)
+
+
+def price_feat(p, f: np.ndarray, col: dict, cost: float, offer=None, *, pays: bool, tile: bool = False) -> None:
+    """The price of an offer; ``pays``: the action itself pays it (a listed buy is affordable)."""
+    from cursed_words_solver.rl.obs import colour_price
+
+    f[col["cost"]] = _lg(cost)
+    colours = colour_price(p, offer, tile=tile)
+    if pays:
+        f[col["affordable"]] = 1.0
+    if colours is None:
+        if pays:
+            f[col["money_after"]] = _slg(p.money - cost)
+        return
+    f[col["colour_cost_n"]] = len(colours) / 4.0
+    f[col["affordable_colours"]] = float(bool(p.can_afford_colours(colours)))
+    if pays:
+        f[col["colours_after"]] = max(0, len(p.colour_cash) - len(colours)) / 5.0
+
+
+def restock_feat(p, shop, f: np.ndarray, col: dict) -> None:
+    """The price of a restock: money, or one wallet colour under colour cash."""
+    f[col["cost"]] = _lg(shop.reroll_cost)
+    if getattr(p, "colour_cash_mode", False):
+        f[col["colour_cost_n"]] = 0.25
+        f[col["affordable_colours"]] = float(bool(p.colour_cash))
+        f[col["colours_after"]] = max(0, len(p.colour_cash) - 1) / 5.0
+    else:
+        f[col["money_after"]] = _slg(p.money - shop.reroll_cost)
 
 
 def hb_favourites(p) -> tuple:
@@ -130,6 +171,15 @@ def hb_favourites(p) -> tuple:
 def has_hands(p) -> bool:
     return (any(it is not None and it.game_class == "LeftHumanHand" for it in p.stickers)
             or any(it is not None and it.game_class == "RightHumanHand" for it in p.stamps))
+
+
+def _pure_move(p) -> bool:
+    """``Player.move_item`` on ``p`` only reorders a row: no sticker is (or would become) the
+    Left Hand favourite or the Underhand target, so both ``refresh_*`` calls are no-ops."""
+    for s in p.stickers:
+        if s is not None and (s.is_hb_favourite_sticker or s.is_underhand_target or s.game_class == "LeftHumanHand"):
+            return False
+    return not any(s is not None and s.game_class == "Underhand" for s in p.stamps)
 
 
 def _fav_level(it) -> float:
@@ -162,6 +212,7 @@ def _delta(before: np.ndarray, after: np.ndarray, f: np.ndarray, col: dict) -> N
     f[col["d_rack"]] = d[4]
     f[col["d_sell_value"]] = _slg(d[5])
     f[col["d_slots"]] = d[6]
+    f[col["d_colours"]] = d[7] / 5.0
     f[col["d_valid"]] = 1.0
 
 
@@ -174,6 +225,9 @@ class CandidateBuilder:
         self.lim = limits or Limits()
         self.col = action_columns()
         self.last_words: list = []
+        # per-decision snapshots of the state (``build``): afterstates restore from them
+        self._snap_game: Any = None
+        self._snaps: dict = {}
         if self.lim.probes:
             from cursed_words_solver.rl.obs import set_probe_cands
 
@@ -191,19 +245,22 @@ class CandidateBuilder:
         if mode == "hands" and not has_hands(p):
             return
         try:
-            g = clone(game, light=True)   # a reorder draws no randomness: no determinize needed
-            if apply(g, c.action) is False:
+            # a reorder draws no randomness (no determinize needed) and only touches the
+            # player's item rows: copy just those (``_move_player``), not the whole game
+            q = self._move_player(p)
+            a = c.action
+            if q.move_item(*a.args) is False:   # = apply(clone(game), a): Game.move -> Player.move_item
                 return
         except Exception:
             return
         col = self.col
         f = c.feat
-        d = summary(g) - base
+        d = player_summary(q) - base
         f[col["mv_d_levels"]] = d[1]
         f[col["mv_d_counters"]] = d[2]
         f[col["mv_d_sell_value"]] = _slg(d[5])
         f[col["mv_d_valid"]] = 1.0
-        b, a = hb_favourites(p), hb_favourites(g.player)
+        b, a = hb_favourites(p), hb_favourites(q)
         f[col["mv_fav_sticker_change"]] = float(b[1] != a[1] or (b[0] is None) != (a[0] is None)
                                                 or (b[0] is not None and b[0].game_class != a[0].game_class))
         f[col["mv_fav_stamp_change"]] = float(b[3] != a[3] or (b[2] is None) != (a[2] is None)
@@ -212,16 +269,74 @@ class CandidateBuilder:
         f[col["mv_fav_padlock"]] = lock(a[0]) + lock(a[2]) - lock(b[0]) - lock(b[2])
         f[col["mv_fav_level"]] = (_fav_level(a[2]) - _fav_level(b[2])) / 5.0
 
+    def _move_player(self, p) -> Any:
+        """A copy of player ``p`` that a move can be applied to. ``Player.move_item`` re-inserts
+        the item in its row, then re-levels the Left Hand favourite and the Underhand target
+        (``refresh_*``). When there is nothing to re-level (``_pure_move``) it only writes the
+        row lists: the copy gets fresh lists of the same items. Otherwise the rows and their
+        items are copied with the pin (one pickle, so references between them stay as in a
+        full clone; pickled once per decision inside ``build``). Every other attribute is
+        shared and only read (by the move and by ``player_summary`` / ``hb_favourites``)."""
+        q = object.__new__(type(p))
+        q.__dict__.update(p.__dict__)
+        if _pure_move(p):
+            q.stickers, q.stamps = list(p.stickers), list(p.stamps)
+            return q
+        snap = self._snaps.get("move") if self._snap_game is not None else None
+        if snap is None or snap[0] is not p:
+            rows = (p.stickers, p.stamps, p.pin)
+            try:   # None: the deepcopy reference (as ``clone``)
+                data = pickle.dumps(rows, pickle.HIGHEST_PROTOCOL) if os.environ.get("CWS_DEEPCOPY_CLONE") != "1" else None
+            except Exception:
+                data = None
+            snap = (p, data)
+            if self._snap_game is not None:
+                self._snaps["move"] = snap
+        q.stickers, q.stamps, q.pin = (pickle.loads(snap[1]) if snap[1] is not None
+                                       else copy.deepcopy((p.stickers, p.stamps, p.pin)))
+        return q
+
+    def _after_game(self, game: "Game", light: bool, key: str) -> "Game":
+        """``determinize(clone(game, light=light), key)``. Every afterstate of one decision starts
+        from that same state (determinize is a function of the state and the key), so inside
+        ``build`` it is made and pickled once (``agent.snapshot``) and each afterstate restores it."""
+        if self._snap_game is not game:
+            return determinize(clone(game, light=light), key)
+        k = (light, key)
+        snap = self._snaps.get(k)
+        if snap is None:
+            try:
+                snap = snapshot(determinize(clone(game, light=light), key), light=light)
+            except Exception as exc:   # as before: this decision's afterstates are all unmeasured
+                snap = exc
+            self._snaps[k] = snap
+            if CHECK_SNAPSHOT:
+                self._snaps["check", k] = snapshot(game, light=light)
+        if CHECK_SNAPSHOT:
+            restore(self._snaps["check", k])   # raises if the real state changed since
+        if isinstance(snap, Exception):
+            raise snap
+        return restore(snap)
+
     def _after(self, game: "Game", c: Cand, base: np.ndarray, *, light: bool, key: str) -> Any:
         if not self.lim.afterstates:
             return None
+        memo = None
         try:
-            g = clone(game, light=light)
-            determinize(g, key)
-            res = apply(g, c.action)
+            g = self._after_game(game, light, key)
+            a = c.action
+            if a.kind == "submit" and len(a.args) == 2 and self._snap_game is game and g.encounter is not None:
+                # straight submits of this decision score on one engine plan (Encounter.submit)
+                memo = g.encounter._preview_memo = self._snaps.setdefault(("plan", light, key), {})
+            res = apply(g, a)
         except Exception:
             return None
-        _delta(base, summary(g), c.feat, self.col)
+        after = summary(g)
+        if CHECK_SNAPSHOT and memo is not None:   # the same as on a plan of its own
+            ref = self._after_game(game, light, key)
+            if repr(apply(ref, a)) != repr(res) or not np.array_equal(summary(ref), after):
+                raise AssertionError(f"shared engine plan changed the afterstate of {a.label}")
+        _delta(base, after, c.feat, self.col)
         return res
 
     # ------------------------------------------------------------------ encounter
@@ -346,25 +461,18 @@ class CandidateBuilder:
             if k == "buy" and x[0] == "tile":
                 o = s.tiles[x[1]]
                 price = o.get_price(p)
-                f[col["cost"]] = _lg(price)
-                f[col["money_after"]] = _slg(p.money - price)
-                f[col["affordable"]] = 1.0
+                price_feat(p, f, col, price, o, pays=True, tile=True)
                 f[col["is_tile_buy"]] = 1.0
                 return
             kind = x[0]
             o = (s.stickers if kind == "sticker" else s.stamps)[x[2] if k == "sell_buy" else x[1]]
             if o is None:
                 return
-            cost = s.offer_cost(o)
-            f[col["cost"]] = _lg(cost)
-            if k == "buy":
-                f[col["money_after"]] = _slg(p.money - cost)
-                f[col["affordable"]] = 1.0
+            price_feat(p, f, col, s.offer_cost(o), o, pays=k == "buy")
             if k in ("buy", "freeze"):
                 f[col["frozen_now"]] = float(bool(o.frozen))
         elif k == "reroll_shop" and game.phase == "shop":
-            f[col["cost"]] = _lg(game.shop.reroll_cost)
-            f[col["money_after"]] = _slg(p.money - game.shop.reroll_cost)
+            restock_feat(p, game.shop, f, col)
         elif k == "boss":
             opts = game.boss_options()
             if x[0] < len(opts):
@@ -432,15 +540,13 @@ class CandidateBuilder:
                 cost = s.offer_cost(o)
                 if s.can_buy(kind, k):
                     c = self._new(Action("buy", (kind, k), f"buy {o.item.game_class} ${cost}"), "buy", (tok, k))
-                    c.feat[col["cost"]] = _lg(cost)
-                    c.feat[col["money_after"]] = _slg(p.money - cost)
-                    c.feat[col["affordable"]] = 1.0
+                    price_feat(p, c.feat, col, cost, o, pays=True)
                     c.feat[col["frozen_now"]] = float(bool(o.frozen))
                     self._after(game, c, base, light=True, key=key)
                     out.append(c)
                     if kind == "sticker" and p.unpacked_of("HungryHippo"):  # Shop.buy ignores hippo on stamps
                         c = self._new(Action("hippo", (kind, k), f"feed {o.item.game_class} to Hungry Hippo"), "hippo", (tok, k))
-                        c.feat[col["cost"]] = _lg(cost)
+                        price_feat(p, c.feat, col, cost, o, pays=False)
                         self._after(game, c, base, light=True, key=key)
                         out.append(c)
                 elif full and self.lim.sell_buy:
@@ -457,7 +563,7 @@ class CandidateBuilder:
                             continue
                         a = Action("sell_buy", (kind, i, k), f"sell {it.game_class}, buy {o.item.game_class}")
                         c = self._new(a, "sell_buy", (tok, k), (kind, i))
-                        c.feat[col["cost"]] = _lg(cost)
+                        price_feat(p, c.feat, col, cost, o, pays=False)
                         res = self._after(game, c, base, light=True, key=key)
                         if res is False:
                             continue
@@ -465,27 +571,50 @@ class CandidateBuilder:
                 c = self._new(Action("freeze", (kind, k), f"{'unfreeze' if o.frozen else 'freeze'} {o.item.game_class}"),
                               "freeze", (tok, k))
                 c.feat[col["frozen_now"]] = float(bool(o.frozen))
-                c.feat[col["cost"]] = _lg(cost)
+                price_feat(p, c.feat, col, cost, o, pays=False)
                 out.append(c)
         for k, o in enumerate(s.tiles):
             if o is not None and s.can_buy_tile(k):
                 price = o.get_price(p)
                 c = self._new(Action("buy", ("tile", k), f"buy tile {o.tile.srep()} ${price}"), "buy", ("shop_tile", k))
-                c.feat[col["cost"]] = _lg(price)
-                c.feat[col["money_after"]] = _slg(p.money - price)
-                c.feat[col["affordable"]] = 1.0
+                price_feat(p, c.feat, col, price, o, pays=True, tile=True)
                 c.feat[col["is_tile_buy"]] = 1.0
                 self._after(game, c, base, light=True, key=key)
                 out.append(c)
         if s.can_reroll():
             c = self._new(Action("reroll_shop", (), f"restock ${s.reroll_cost}"), "reroll_shop")
-            c.feat[col["cost"]] = _lg(s.reroll_cost)
-            c.feat[col["money_after"]] = _slg(p.money - s.reroll_cost)
+            restock_feat(p, s, c.feat, col)
             out.append(c)
 
     # ------------------------------------------------------------------ main
 
     def build(self, game: "Game", *, point_anytime: int = 0, shop_actions: int = 0, key: str = "afterstate") -> list[Cand]:
+        # the state is not changed while candidates are listed: afterstates of this decision
+        # share one snapshot per kind (dropped on return). The cyclic GC is paused meanwhile:
+        # the afterstate copies allocate a lot and become garbage together on return (one
+        # collection then instead of thousands of young-generation passes over live copies).
+        self._snap_game, self._snaps = game, {}
+        gc_on = gc.isenabled()
+        if gc_on:
+            gc.disable()
+        try:
+            return self._build(game, point_anytime=point_anytime, shop_actions=shop_actions, key=key)
+        finally:
+            if CHECK_SNAPSHOT:   # no afterstate changed a snapshot
+                # (the real state is checked at each restore only: light afterstates share
+                # run.stats with it, so a sell's money still reaches its total_cash_earned)
+                for k, snap in self._snaps.items():
+                    if isinstance(snap, Snapshot) and k[0] != "check":
+                        verify_snapshot(snap)
+                    elif isinstance(snap, tuple) and snap[1] is not None:   # the move rows
+                        p = snap[0]
+                        if pickle.dumps((p.stickers, p.stamps, p.pin), pickle.HIGHEST_PROTOCOL) != snap[1]:
+                            raise AssertionError("player rows changed while listing moves")
+            self._snap_game, self._snaps = None, {}
+            if gc_on:
+                gc.enable()
+
+    def _build(self, game: "Game", *, point_anytime: int, shop_actions: int, key: str) -> list[Cand]:
         ph = game.phase
         out: list[Cand] = []
         if ph == "done":

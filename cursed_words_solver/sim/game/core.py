@@ -14,6 +14,8 @@ import random
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Iterable
 
+from cursed_words_solver.sim.game import glyphs
+
 if TYPE_CHECKING:  # pragma: no cover
     from cursed_words_solver.sim.game.items import Item
     from cursed_words_solver.sim.game.player import Player
@@ -24,10 +26,13 @@ if TYPE_CHECKING:  # pragma: no cover
 class Rng:
     """``UnityEngine.Random`` semantics on a seeded Python RNG."""
 
-    __slots__ = ("_r",)
+    # ``next_bracket_open``: the game's static ``Brackets.NextBracketIsOpen`` (see
+    # ``glyphs.random_bracket``); kept with the stream so every copy of a game has its own.
+    __slots__ = ("_r", "next_bracket_open")
 
     def __init__(self, seed: int | str | None = None) -> None:
         self._r = random.Random(seed)
+        self.next_bracket_open = True
 
     def range(self, lo: int, hi: int) -> int:
         """``Random.Range(int, int)``: [lo, hi); returns lo when hi <= lo."""
@@ -47,7 +52,9 @@ class Rng:
         return seq[self.range(0, len(seq))]
 
     def fork(self, tag: str) -> "Rng":
-        return Rng(f"{self._r.random()}|{tag}")
+        r = Rng(f"{self._r.random()}|{tag}")
+        r.next_bracket_open = self.next_bracket_open
+        return r
 
     def reseed(self, key: int | str) -> None:
         """Restart the stream from ``key`` in place (every holder of this Rng sees it)."""
@@ -94,9 +101,12 @@ TYPE_FROM_GAME = {v: k for k, v in GAME_TYPE_NAMES.items()}
 
 G_LETTER, G_BLANK, G_NUMBER, G_FRACTION, G_CHESS = "letter", "blank", "number", "fraction", "chess"
 G_CARD, G_CURRENCY, G_ARROW, G_ITEM, G_NONE = "bespoke_card", "currency", "arrow", "scattered_item", "none"
+# DLC glyphs: the face is the symbol in ``Tile.letter`` (``glyphs.py``).
+G_WIRE, G_DICE, G_HYPER, G_DOMINO, G_ZODIAC, G_BRACKET = "wire", "dice", "hyper_curse", "domino", "zodiac", "bracket"
 GAME_GLYPH_NAMES = {
     G_LETTER: "Letter", G_BLANK: "Blank", G_NUMBER: "Number", G_FRACTION: "Fraction", G_CHESS: "Chess",
     G_CARD: "BespokeCard", G_CURRENCY: "Currency", G_ARROW: "Arrow", G_ITEM: "ScatteredItem", G_NONE: "None",
+    G_WIRE: "Wire", G_DICE: "Dice", G_HYPER: "HyperCurse", G_DOMINO: "Domino", G_ZODIAC: "Zodiac", G_BRACKET: "Bracket",
 }
 GLYPH_FROM_GAME = {v: k for k, v in GAME_GLYPH_NAMES.items()}
 
@@ -111,6 +121,12 @@ CHESS_VALUES = {"none": 0, PAWN: 1, KNIGHT: 3, BISHOP: 3, ROOK: 5, QUEEN: 9, KIN
 # CurseType
 C_BLANK, C_NUMBER, C_CHESS, C_CARD, C_WOBBLY = "Blank", "Number", "Chess", "Card", "Wobbly"
 C_CURRENCY, C_ARROW, C_ITEM = "Currency", "Arrow", "ScatteredItem"
+C_WIRE, C_DICE, C_HYPER, C_DOMINO, C_BRACKET, C_ZODIAC = "Wire", "Dice", "Hyper", "Domino", "Bracket", "Zodiac"
+_GLYPH_CURSE_TYPE = {
+    G_CHESS: C_CHESS, G_CURRENCY: C_CURRENCY, G_ARROW: C_ARROW, G_NUMBER: C_NUMBER, G_FRACTION: C_NUMBER,
+    G_BLANK: C_BLANK, G_ITEM: C_ITEM, G_DICE: C_DICE, G_WIRE: C_WIRE, G_ZODIAC: C_ZODIAC, G_BRACKET: C_BRACKET,
+    G_DOMINO: C_DOMINO, G_HYPER: C_HYPER,
+}
 
 # ---------------------------------------------------------------------------- alphabet
 
@@ -209,6 +225,106 @@ def random_card_suit(rng: Rng) -> str:
     return CARD_SUITS[rng.range(0, len(CARD_SUITS))]
 
 
+# ---------------------------------------------------------------------------- what tiles read off the player
+
+
+def handbag_aliases(items: Iterable["Item"]) -> dict[str, frozenset[str]] | None:
+    """Handbag (``Tile.IsTileType``): tiles of its first colour also count as its other two."""
+    out: dict[str, frozenset[str]] = {}
+    for it in items:
+        if it.game_class == "Handbag" and len(it.relevant_colours) >= 3:
+            c = it.relevant_colours
+            out[c[0]] = out.get(c[0], frozenset()) | {c[1], c[2]}
+    return out or None
+
+
+def _counts_as(tile_type: str, tt: str, aliases: dict[str, frozenset[str]] | None) -> bool:
+    if tile_type == PURPLE and tt in (RED, BLUE):
+        return True
+    if aliases and tt in aliases.get(tile_type, ()):
+        return True
+    return tile_type == tt
+
+
+class ValueCtx:
+    """The player state ``Tile.GetValue`` reads, gathered once for many tiles."""
+
+    __slots__ = ("zero", "eagles", "shields", "gold", "letters", "aliases")
+
+    def __init__(self, player: "Player") -> None:
+        run = player.run
+        items = player.all_items_unpacked_shallow()
+        self.zero = run is not None and run.challenge_is("TheBonesRound")
+        self.eagles: dict[str, int] = {}
+        self.shields: list[tuple[str, int]] = []
+        for it in items:
+            cls = it.game_class
+            if cls == "EmptyPlate":
+                self.zero = True
+            elif cls == "GoldenEagle" and it.relevant_colours:
+                self.eagles.setdefault(it.relevant_colours[0], it.var(0) // 2 + 1)
+            elif cls == "Shield" and it.relevant_colours:
+                self.shields.append((it.relevant_colours[0], it.var(0)))
+        # Beans 2 (Prismatic Crystal pin): gold counts the wallet's colours, not money.
+        crystal = player.pin is not None and player.pin.game_class == "PrismaticCrystal"
+        self.gold = len(getattr(player, "colour_cash", ())) if crystal else player.money
+        self.letters = ASCENSION_LETTER_VALUES if (run is not None and run.ascension >= 3) else LETTER_VALUES
+        self.aliases = handbag_aliases(items)
+
+
+# Items ``Tile.IsDisplayingAsVariableLetter`` looks for; the first group by their colours.
+_WOBBLY_COLOURED = frozenset({"Flamingo", "RedEnvelope", "SpicyPepper", "Automobile", "CreepyCrawly"})
+_WOBBLY = _WOBBLY_COLOURED | {
+    "EvilMonkey", "Bagel", "MolluscShell", "MoonCake", "ShoshinshaMark", "CremeCaramel", "SluggishZombie", "Jellyfish",
+    "CardShark", "Chameleon", "Queen", "Coral", "TestTube", "Syringe", "Microscope", "NumbersBunchOfGrapes",
+}
+_CHAMELEON = {
+    RED: "r", BLUE: "b", VOID: "v", SHINY: "s", GREEN: "g", PINK: "p", GOLD: "g", WHITE: "w", CACTUS: "c",
+    PURPLE: "p", GLITCH: "g",
+}
+_CARD_SHARK = {CLUBS: "c", DIAMONDS: "d", HEARTS: "h", SPADES: "s"}
+
+
+class WobblyCtx:
+    """Item classes and colours ``IsDisplayingAsVariableLetter`` reads, for one word list."""
+
+    __slots__ = ("classes", "colours", "monkey")
+
+    def __init__(self, player: "Player", extra_items: Iterable["Item"] = (), word_tiles: Iterable["Tile"] = ()) -> None:
+        base = player.all_items() + [i for i in extra_items if i is not None]
+        items = list(base)
+        for cls in ("RandomAccessMemory", "Snapshot", "IceCube"):
+            holder = next((i for i in base if i.game_class == cls), None)
+            if holder is not None:
+                items.extend(n for n in holder.nested_items() if n is not None)
+        items.extend(t.item for t in word_tiles if t.get_glyph() == G_ITEM and t.item is not None)
+        # Colours are collected before Frankenstein's items join the list, so a stitched
+        # Flamingo / Red Envelope... contributes its class but not its colours.
+        self.colours: dict[str, list[str]] = {}
+        for i in items:
+            if i.game_class in _WOBBLY_COLOURED:
+                self.colours.setdefault(i.game_class, []).extend(i.relevant_colours)
+        for fr in base:
+            if fr.game_class == "Frankenstein":
+                items.extend(n for n in fr.nested_items() if n is not None)
+        self.classes = {i.game_class for i in items} & _WOBBLY
+        self.monkey = next((i.var(1) for i in items if i.game_class == "EvilMonkey"), 0)
+
+
+def _index_of(tiles: list["Tile"], tile: "Tile") -> int:
+    return next((k for k, t in enumerate(tiles) if t is tile), -1)
+
+
+def _bracket_depth(tiles: Iterable["Tile"]) -> int:
+    """Open brackets left after ``tiles`` (``GetBracketDepth`` / ``InBracket``: stray closers ignored)."""
+    depth = 0
+    for t in tiles:
+        if t.get_glyph() == G_BRACKET:
+            for ch in t.letter:
+                depth = max(0, depth - 1) if ch == ")" else depth + 1
+    return depth
+
+
 # ---------------------------------------------------------------------------- Tile
 
 
@@ -226,7 +342,8 @@ class Tile:
     item: "Item | None" = None  # ScatteredItem
     tile_type: str = NORMAL
     value_modifier: int = 0
-    cactus_growth: int = 0
+    has_cactus_bonus: bool = False
+    cactus_bonus: int = 0  # the whole value of a cactus tile (set by the cactus check)
     empty: bool = False
     x: int = -100
     y: int = -100
@@ -242,12 +359,21 @@ class Tile:
     was_glitch: bool = False
     already_on_rack: bool = False
     sandy_boss_tile: bool = False
+    lowercase: bool = False  # IsLowerCase (a lowercase *letter* also needs glyph Letter)
+    forever: bool = False  # IsForeverTile: joins the custom bag once submitted
+    custom_bag: bool = False  # IsCustomBagTile: this tile came out of the bag
+    colour_cash: bool = False  # IsColourCash
+    required: bool = False  # IsRequiredTile (Containment Protocol)
+    rotation: int = 0  # wire Rotation (selection state; 0 on a fresh grid)
+    # Handbag colours (``handbag_aliases``) while this tile is in play; see ``sync_type_aliases``.
+    type_aliases: dict[str, frozenset[str]] | None = None
     # Arrow glyph direction lives in ``letter`` like the game.
 
     # -- copies -----------------------------------------------------------------
 
     def get_copy(self, is_consumable: bool) -> "Tile":
-        """``Tile.GetCopy`` (scattered items re-instantiated at component-0 level)."""
+        """``Tile.GetCopy`` (scattered items re-instantiated at component-0 level; the cactus
+        bonus, required mark and rotation stay behind)."""
         t = Tile()
         t.letter = self.letter
         t.number = self.number
@@ -261,10 +387,14 @@ class Tile:
         t.glyph = self.glyph
         t.suit = self.suit
         t.value_modifier = self.value_modifier
-        t.cactus_growth = self.cactus_growth
         t.was_consumable = is_consumable
         t.already_on_rack = self.already_on_rack
         t.sandy_boss_tile = self.sandy_boss_tile
+        t.lowercase = self.lowercase
+        t.custom_bag = self.custom_bag
+        t.set_forever(self.forever)
+        t.empty = self.empty
+        t.type_aliases = self.type_aliases
         return t
 
     def set_as_copy(self, other: "Tile", change_coords: bool) -> None:
@@ -274,21 +404,25 @@ class Tile:
         self.fraction = other.fraction
         self.piece, self.white = other.piece, other.white
         self.tile_type = other.tile_type
-        self.empty = other.empty
+        self.empty = other.empty or self.empty
+        self.set_forever(other.forever)
+        self.custom_bag = other.custom_bag
         if other.item is not None:
             self.item = other.item.fresh_copy()
-        self.glyph = other.glyph
+        self.glyph = other.get_glyph()
         if change_coords:
             self.x, self.y = other.x, other.y
         self.set_suit(other.suit)
-        self.cactus_growth = other.cactus_growth
         self.value_modifier = other.value_modifier
         self.already_on_rack = other.already_on_rack
         self.sandy_boss_tile = other.sandy_boss_tile
+        self.lowercase = other.lowercase
+        if other.type_aliases is not None:
+            self.type_aliases = other.type_aliases
 
     def is_copy(self, other: "Tile") -> bool:
         return (
-            self.glyph == other.glyph
+            self.glyph == other.get_glyph()
             and self.srep() == other.srep()
             and self.tile_type == other.tile_type
             and self.suit == other.suit
@@ -310,6 +444,10 @@ class Tile:
 
     def is_blank(self) -> bool:
         return self.glyph == G_BLANK
+
+    def is_lowercase_letter(self) -> bool:
+        """``IsLowerCaseLetter``."""
+        return self.lowercase and self.glyph == G_LETTER
 
     def set_glyph(self, glyph: str) -> None:
         self.glyph = glyph
@@ -337,6 +475,52 @@ class Tile:
     def set_currency(self, symbol: str) -> None:
         self.set_glyph(G_CURRENCY)
         self.letter = symbol
+
+    def set_dice(self, face: str | int) -> None:
+        """``SetDice`` (the symbol, or the game's 1-6)."""
+        self.set_glyph(G_DICE)
+        self.letter = glyphs.DICE[face - 1] if isinstance(face, int) else face
+
+    def set_random_dice(self, rng: Rng) -> None:
+        self.set_dice(glyphs.random_dice(rng))
+
+    def set_domino(self, symbol: str) -> None:
+        self.set_glyph(G_DOMINO)
+        self.letter = symbol
+
+    def set_random_domino(self, rng: Rng) -> None:
+        self.set_domino(glyphs.random_domino(rng))
+
+    def set_wire(self, symbol: str) -> None:
+        self.set_glyph(G_WIRE)
+        self.letter = symbol
+
+    def set_zodiac(self, symbol: str) -> None:
+        self.set_glyph(G_ZODIAC)
+        self.letter = symbol
+
+    def set_bracket(self, symbol: str) -> None:
+        self.set_glyph(G_BRACKET)
+        self.letter = symbol
+
+    def set_hyper_curse(self, symbol: str) -> None:
+        self.set_glyph(G_HYPER)
+        self.letter = symbol
+
+    def set_random_hyper_curse(self, rng: Rng) -> None:
+        self.set_hyper_curse(glyphs.random_hyper_curse(rng))
+
+    def set_lowercase(self, letter: str) -> None:
+        """``SetToBeLowerCase``. Nothing in the game clears the flag again: a lowercase tile
+        that later gets another letter (or glyph) stays flagged."""
+        self.set_glyph(G_LETTER)
+        self.letter = letter.lower()
+        self.lowercase = True
+
+    def set_forever(self, forever: bool) -> None:
+        """``SetIsForeverTile``: empty, void and destroyed tiles can't become forever tiles."""
+        if not forever or not (self.empty or self.in_void or self.destroyed):
+            self.forever = forever
 
     def set_item(self, item: "Item") -> None:
         self.set_glyph(G_ITEM)
@@ -366,10 +550,8 @@ class Tile:
         return self.suit not in (SUIT_NONE, SUIT_JOKER)
 
     def is_type(self, tt: str) -> bool:
-        """``IsTileType``: purple counts as red and blue."""
-        if self.tile_type == PURPLE and tt in (RED, BLUE):
-            return True
-        return self.tile_type == tt
+        """``IsTileType``: purple counts as red and blue; Handbag adds its colours."""
+        return _counts_as(self.tile_type, tt, self.type_aliases)
 
     @property
     def coords(self) -> tuple[int, int]:
@@ -381,7 +563,17 @@ class Tile:
         if g == G_CARD and self.suit == SUIT_JOKER:
             return "!" if for_word else "🃏"
         if g == G_LETTER:
+            if self.lowercase and self.letter == "l" and not for_word:
+                return "<lower:l>"  # font-tagged in the game: not the same text as a plain l
             return (self.letter or "").lower()
+        if g in (G_WIRE, G_DICE):
+            return self.letter
+        if g in (G_DOMINO, G_ZODIAC):
+            return "*" if for_word else self.letter
+        if g == G_HYPER:
+            return "#" if for_word else self.letter
+        if g == G_BRACKET:
+            return "" if for_word else self.letter
         if g in (G_CURRENCY, G_ARROW):
             return (self.letter or "").lower() if for_word else (self.letter or "")
         if g == G_FRACTION:
@@ -400,41 +592,44 @@ class Tile:
 
     # -- value ------------------------------------------------------------------
 
-    def get_value(self, player: "Player") -> int:
-        """``Tile.GetValue`` (ScorePacket as Python int)."""
-        run = player.run
-        if run is not None and run.challenge_is("TheBonesRound"):
+    def get_value(self, player: "Player", ctx: ValueCtx | None = None) -> int:
+        """``Tile.GetValue`` (ScorePacket as Python int). Valuing many tiles for one player
+        state: share one ``ValueCtx(player)``."""
+        if ctx is None:
+            ctx = ValueCtx(player)
+        g, tt = self.glyph, self.tile_type
+        if ctx.zero or self.gone or self.in_void or self.destroyed or g == G_ITEM:
             return 0
-        if self.gone or self.in_void or self.destroyed:
-            return 0
-        if self.glyph == G_ITEM:
-            return 0
-        if self.tile_type == SHINY:
+        if tt in ctx.eagles:
+            return ctx.gold * ctx.eagles[tt]
+        if tt == SHINY:
             return 50
-        for shield in player.unpacked_of("Shield"):
-            if shield.relevant_colours and self.is_type(shield.relevant_colours[0]):
-                return shield.var(0)
-        if self.tile_type == GOLD:
-            return player.money
+        if tt == CACTUS:
+            return self.cactus_bonus if self.has_cactus_bonus else 0
+        for colour, value in ctx.shields:
+            if _counts_as(tt, colour, ctx.aliases):
+                return value
+        if tt == GOLD:
+            return ctx.gold
         result = 0
-        g = self.glyph
-        if g == G_NUMBER:
+        if g == G_LETTER:
+            result = ctx.letters.get(self.srep(True), 0)
+        elif g == G_NUMBER:
             result = self.number
         elif g == G_FRACTION:
             result = sum(self.fraction or (0, 0))
-        elif g == G_LETTER:
-            values = ASCENSION_LETTER_VALUES if (run is not None and run.ascension >= 3) else LETTER_VALUES
-            result = values.get(self.srep(), 0)
+        elif g == G_DICE:
+            result = glyphs.dice_pips(self.letter)
         elif g == G_CHESS:
             result = CHESS_VALUES.get(self.piece, 0)
-        if self.tile_type in (RED, BLUE):
+        elif g == G_DOMINO:
+            result = glyphs.domino_pips(self.letter)
+        if tt in (RED, BLUE):
             result += 1
-        elif self.tile_type == PURPLE:
+        elif tt == PURPLE:
             result += 2
-        elif self.tile_type == CACTUS:
-            result += self.cactus_growth
         result += self.value_modifier
-        if self.tile_type == VOID:
+        if tt == VOID:
             result *= -1
         return result
 
@@ -450,95 +645,110 @@ class Tile:
 
     # -- curses -----------------------------------------------------------------
 
-    def is_variable_letter(self, player: "Player", extra_items: Iterable["Item"] = ()) -> bool:
-        """``IsDisplayingAsVariableLetter`` (wobbly)."""
+    def is_variable_letter(
+        self,
+        player: "Player",
+        extra_items: Iterable["Item"] = (),
+        word_tiles: list["Tile"] | None = None,
+        grid: "GridData | None" = None,
+        selection: list["Tile"] | None = None,
+        ctx: WobblyCtx | None = None,
+    ) -> bool:
+        """``IsDisplayingAsVariableLetter`` (wobbly).
+
+        ``word_tiles``: the word list the caller passes (Evil Monkey and Bagel read positions in
+        it, and its scattered items count); ``grid``: the current grid (Shoshinsha Mark);
+        ``selection``: the tiles selected on screen (Mollusc Shell). ``ctx`` (built for the same
+        player, extra items and word) saves the inventory walk when testing many tiles.
+        """
         g = self.glyph
-        if g in (G_BLANK, G_CHESS, G_ARROW, G_ITEM) or self.suit == SUIT_JOKER:
+        if self.suit == SUIT_JOKER or g in (
+            G_BLANK, G_CHESS, G_ARROW, G_ITEM, G_WIRE, G_DICE, G_ZODIAC, G_BRACKET, G_DOMINO,
+        ):
             return False
-        items = player.all_items_unpacked_for_letters(extra_items)
-        classes = {i.game_class for i in items}
-
-        def colours(cls: str) -> list[str]:
-            out: list[str] = []
-            for i in items:
-                if i.game_class == cls:
-                    out.extend(i.relevant_colours)
-            return out
-
+        word = word_tiles or []
+        if ctx is None:
+            ctx = WobblyCtx(player, extra_items, word)
+        has = ctx.classes
+        if not has:
+            return False
         rep = self.srep()
-        if "RedEnvelope" in classes and any(self.is_type(c) for c in colours("RedEnvelope")):
-            if (g != G_LETTER or rep != "e") and (g != G_CURRENCY or self.letter != "€"):
+        is_letter = g == G_LETTER
+
+        def coloured(cls: str) -> bool:
+            return cls in has and any(self.is_type(c) for c in ctx.colours.get(cls, ()))
+
+        def not_number(n: int) -> bool:
+            if g == G_NUMBER:
+                return self.number != n
+            return g != G_FRACTION or n not in (self.fraction or ())
+
+        if "EvilMonkey" in has:
+            # The wildcard positions; a tile not in the word yet is about to take the next one.
+            pos = _index_of(word, self)
+            if 6 - ctx.monkey <= (len(word) if pos < 0 else pos) < 6:
                 return True
-        if "SpicyPepper" in classes and any(self.is_type(c) for c in colours("SpicyPepper")):
-            if (g != G_LETTER or rep != "s") and (g != G_CURRENCY or self.letter != "$"):
+        if "Bagel" in has and (not is_letter or rep != "a"):
+            pos = _index_of(word, self)
+            if _bracket_depth(word) > 0 or (pos >= 0 and _bracket_depth(word[:pos]) > 0):
                 return True
-        if "Automobile" in classes and any(self.is_type(c) for c in colours("Automobile")) and g == G_LETTER:
+        if coloured("RedEnvelope") and (not is_letter or rep != "e") and (g != G_CURRENCY or self.letter != "€"):
             return True
-        if "SluggishZombie" in classes and g == G_LETTER and rep == "z":
+        if coloured("CreepyCrawly") and (not is_letter or rep != "o"):
             return True
-        if "Jellyfish" in classes and g == G_LETTER and rep == "j":
+        if "MolluscShell" in has and selection:
+            if len(selection) == 6 and _index_of(selection, self) < 0:
+                return True
+            if len(selection) >= 7 and selection[6] is self:
+                return True
+        if "MoonCake" in has and g == G_CURRENCY and player.money > 0:
             return True
-        if "CardShark" in classes:
-            s = self.suit
-            if s == CLUBS and rep != "c":
+        if not is_letter or self.suit != SUIT_NONE:
+            if "ShoshinshaMark" in has and grid is not None:
+                below = (grid.available_at(self.x, y) for y in range(self.y - 1, -1, -1))
+                if any(t is not None and t.get_glyph() == G_LETTER for t in below):
+                    return True
+            if "CremeCaramel" in has:
                 return True
-            if s == DIAMONDS and rep != "d":
-                return True
-            if s == HEARTS and rep != "h":
-                return True
-            if s == SPADES and rep != "s" and self.letter != "$":
-                return True
-            return False
-        if "Queen" in classes and g == G_LETTER and rep == "q":
+        if coloured("SpicyPepper") and (not is_letter or rep != "s") and (g != G_CURRENCY or self.letter != "$"):
             return True
-        if "Flamingo" in classes and any(self.is_type(c) for c in colours("Flamingo")):
-            if g not in (G_NUMBER, G_FRACTION):
+        if is_letter:
+            if coloured("Automobile") or (rep == "z" and "SluggishZombie" in has) or (rep == "j" and "Jellyfish" in has):
                 return True
-            if g == G_NUMBER and self.number != 1:
+            if rep == "q" and "Queen" in has:
                 return True
-            if g == G_FRACTION and 1 not in (self.fraction or ()):
+        if "CardShark" in has and self.suit in _CARD_SHARK and rep != _CARD_SHARK[self.suit]:
+            if self.suit != SPADES or self.letter != "$":
                 return True
-            return False
-        if "TestTube" in classes and self.is_number():
+        if "Chameleon" in has and self.tile_type in _CHAMELEON and rep != _CHAMELEON[self.tile_type]:
+            if self.tile_type != SHINY or self.letter != "$":
+                return True
+        if coloured("Flamingo") and not_number(1):
             return True
-        if "Microscope" in classes and self.get_value(player) > 0:
+        if "Coral" in has and not self.is_type(NORMAL) and not_number(-1):
+            return True
+        if ("TestTube" in has and self.is_number()) or ("Syringe" in has and g == G_NUMBER):
+            return True
+        if "Microscope" in has:
             v = self.get_value(player)
-            if g not in (G_NUMBER, G_FRACTION):
+            if v != 0 and not_number(v):
                 return True
-            if g == G_NUMBER and self.number != v:
-                return True
-            if g == G_FRACTION and v not in (self.fraction or ()):
-                return True
-            return False
-        if "NumbersBunchOfGrapes" in classes and g == G_NUMBER and self.number in (1, 5, 10):
-            return True
-        return False
+        return "NumbersBunchOfGrapes" in has and g == G_NUMBER and self.number in (1, 5, 10)
 
-    def is_cursed(self, player: "Player") -> bool:
-        if self.glyph != G_LETTER:
+    def is_cursed(self, player: "Player", word_tiles: list["Tile"] | None = None, grid: "GridData | None" = None) -> bool:
+        """``IsCursed(wordTiles)``."""
+        if self.glyph != G_LETTER or self.suit != SUIT_NONE:
             return True
-        if self.suit != SUIT_NONE:
-            return True
-        return self.is_variable_letter(player)
+        return self.is_variable_letter(player, word_tiles=word_tiles, grid=grid)
 
-    def curse_types(self, player: "Player") -> list[str]:
+    def curse_types(self, player: "Player", grid: "GridData | None" = None) -> list[str]:
+        """``GetCurseTypes``."""
         out: list[str] = []
         if self.suit != SUIT_NONE or self.glyph == G_CARD:
             out.append(C_CARD)
-        g = self.glyph
-        if g == G_CHESS:
-            out.append(C_CHESS)
-        elif g == G_CURRENCY:
-            out.append(C_CURRENCY)
-        elif g == G_ARROW:
-            out.append(C_ARROW)
-        elif g in (G_NUMBER, G_FRACTION):
-            out.append(C_NUMBER)
-        elif g == G_BLANK:
-            out.append(C_BLANK)
-        elif g == G_ITEM:
-            out.append(C_ITEM)
-        if self.is_variable_letter(player):
+        if self.glyph in _GLYPH_CURSE_TYPE:
+            out.append(_GLYPH_CURSE_TYPE[self.glyph])
+        if self.is_variable_letter(player, grid=grid):
             out.append(C_WOBBLY)
         return out
 
@@ -547,6 +757,8 @@ class Tile:
             return False
         run = player.run
         if run is not None and run.challenge_is("UpAndUp") and self.number_go_up_middle:
+            return False
+        if self.required and run is not None and run.challenge_is("DLCHumanBoyUnlock"):
             return False
         return True
 
@@ -576,34 +788,83 @@ class Tile:
         return f"Tile({self.x},{self.y} {self.tile_type} {self.glyph} {self.srep()!r})"
 
 
+# Tile.RestrictGlyphTypesToIncludedArchetypes (ArchetypeExclusionTag -> glyphs).
+_ARCHETYPE_GLYPHS = {
+    "brackets": (G_BRACKET,), "cards": (G_CARD,), "chess": (G_CHESS,), "dice": (G_DICE,), "dominoes": (G_DOMINO,),
+    "numbers": (G_NUMBER, G_FRACTION), "wires": (G_WIRE,), "zodiac": (G_ZODIAC,),
+}
+_CURSE_NUMBERS = (-9, -8, -7, -6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9)
+
+
+def _excluded_archetypes(player: "Player") -> set[str]:
+    run = player.run
+    return {str(a).lower() for a in getattr(run, "excluded_archetypes", None) or ()} if run is not None else set()
+
+
+def restrict_glyphs(player: "Player", options: Iterable[str]) -> list[str]:
+    """``RestrictGlyphTypesToIncludedArchetypes``."""
+    banned = {g for a in _excluded_archetypes(player) for g in _ARCHETYPE_GLYPHS.get(a, ())}
+    return [g for g in options if g not in banned]
+
+
 def randomly_curse_tile(tile: Tile, rng: Rng, player: "Player", allow_items: bool) -> None:
     """``Tile.RandomlyCurseTile`` (fully unlocked profile)."""
     suited = False
-    if rng.range(0, 10) == 0:
+    # The 1-in-10 card roll is drawn even when Cards is excluded (and then ignored).
+    if rng.range(0, 10) == 0 and "cards" not in _excluded_archetypes(player):
         if rng.range(0, 10) == 0:
             tile.set_glyph(G_CARD)
             tile.set_suit(SUIT_JOKER)
             return
         suited = True
-    options = [G_BLANK, G_CURRENCY, G_NUMBER, G_FRACTION, G_CHESS]
+    options = [G_BLANK, G_CURRENCY, G_CHESS, G_NUMBER, G_FRACTION, G_DICE, G_DOMINO, G_WIRE, G_ZODIAC, G_BRACKET]
     if allow_items:
         options.append(G_ITEM)
+    options = restrict_glyphs(player, options)
     pick = options[rng.range(0, len(options))]
     if pick == G_BLANK:
         tile.set_glyph(G_BLANK)
     elif pick == G_NUMBER:
-        tile.set_number(rng.range(1, 9))
+        tile.set_number(_CURSE_NUMBERS[rng.range(0, len(_CURSE_NUMBERS))])
     elif pick == G_FRACTION:
         tile.set_fraction(random_fraction(rng))
     elif pick == G_CHESS:
         tile.set_chess(*random_chess_piece(rng))
     elif pick == G_CURRENCY:
-        tile.set_letter(random_currency(rng))
-        tile.set_glyph(G_CURRENCY)
+        tile.set_currency(random_currency(rng))
     elif pick == G_ITEM:
         tile.set_to_random_item(rng, player)
+    elif pick == G_DICE:
+        tile.set_random_dice(rng)
+    elif pick == G_WIRE:
+        tile.set_wire(glyphs.random_wire(rng))
+    elif pick == G_DOMINO:
+        tile.set_random_domino(rng)
+    elif pick == G_ZODIAC:
+        tile.set_zodiac(glyphs.random_zodiac(rng))
+    elif pick == G_BRACKET:
+        tile.set_bracket(glyphs.random_bracket(rng))
     if suited and tile.suit == SUIT_NONE:
         tile.set_suit(random_card_suit(rng))
+
+
+def easy_randomly_curse_tile(tile: Tile, rng: Rng, player: "Player") -> None:
+    """``Tile.EasyRandomlyCurseTile``: curses that are simple to play."""
+    options = restrict_glyphs(player, (G_BLANK, G_CHESS, G_DICE, G_ZODIAC, G_ITEM, G_CARD))
+    pick = options[rng.range(0, len(options))]
+    if pick == G_BLANK:
+        tile.set_glyph(G_BLANK)
+    elif pick == G_CHESS:
+        tile.set_chess(*random_chess_piece(rng))
+    elif pick == G_ITEM:
+        tile.set_to_random_item(rng, player)
+    elif pick == G_DICE:
+        tile.set_random_dice(rng)
+    elif pick == G_ZODIAC:
+        tile.set_zodiac(glyphs.random_zodiac(rng))
+    elif pick == G_CARD:
+        tile.set_glyph(G_CARD)
+        tile.set_suit(SUIT_JOKER)
 
 
 # ---------------------------------------------------------------------------- GridData
@@ -693,39 +954,45 @@ def adjacent_tiles(grid: GridData, x: int, y: int, player: "Player | None", forc
     return out
 
 
-def to_game_state_tile(t: Tile, player: "Player", *, full: bool = True) -> dict[str, Any]:
-    """Serialize like melmod ``GameStateSerializer`` (``game_state/1`` tile)."""
-    flags: list[str] = []
-    if t.was_consumable:
-        flags.append("was_consumable")
-    if t.was_glitch:
-        flags.append("was_glitch")
-    if t.crossed_out:
-        flags.append("crossed_out")
-    if t.in_void:
-        flags.append("in_void")
-    if t.destroyed:
-        flags.append("destroyed")
-    if t.gone:
-        flags.append("gone")
-    letter = t.letter or ""
+def sync_type_aliases(player: "Player", tiles: Iterable[Tile | None]) -> None:
+    """Give every tile the colours the player's Handbags add (``Tile.is_type`` takes no player)."""
+    aliases = handbag_aliases(player.all_items_unpacked_shallow())
+    for t in tiles:
+        if t is not None:
+            t.type_aliases = aliases
+
+
+# (melmod tile flag, Tile attribute), in the mod's export order.
+TILE_FLAGS = (
+    ("empty", "empty"), ("lowercase", "lowercase"), ("forever", "forever"), ("custom_bag", "custom_bag"),
+    ("colour_cash", "colour_cash"), ("required", "required"), ("number_go_up_middle", "number_go_up_middle"),
+    ("was_consumable", "was_consumable"), ("destroyed", "destroyed"), ("crossed_out", "crossed_out"),
+    ("in_void", "in_void"), ("gone", "gone"), ("inverted", "inverted"), ("was_glitch", "was_glitch"),
+    ("sandy", "sandy_boss_tile"), ("safe_from_destruction", "safe_from_destruction"), ("on_rack", "already_on_rack"),
+)
+
+
+def to_game_state_tile(t: Tile, player: "Player", *, full: bool = True, ctx: ValueCtx | None = None) -> dict[str, Any]:
+    """Serialize like melmod ``GameStateSerializer`` (``game_state/1`` tile). ``srep`` is the
+    simulator's plain text (the mod adds font tags)."""
     out: dict[str, Any] = {
         "x": t.x,
         "y": t.y,
-        "glyph": GAME_GLYPH_NAMES.get(t.glyph, "Letter"),
+        "glyph": GAME_GLYPH_NAMES.get(t.get_glyph(), "Letter"),
         "type": GAME_TYPE_NAMES.get(t.tile_type, "Normal"),
-        "letter": letter,
+        "letter": t.letter or "",
         "number": t.number,
         "fraction": list(t.fraction) if t.fraction else [],
         "suit": t.suit.capitalize() if t.suit != SUIT_NONE else "None",
         "piece": t.piece.capitalize() if t.piece != "none" else "None",
         "white": bool(t.white),
-        "value": t.get_value(player),
+        "value": t.get_value(player, ctx),
         "value_modifier": t.value_modifier,
-        "cactus_growth": t.cactus_growth,
+        "cactus_bonus": t.cactus_bonus if t.has_cactus_bonus else None,
         "srep": t.srep(),
         "srep_word": t.srep(True),
-        "flags": flags,
+        "rotation": t.rotation,
+        "flags": [name for name, attr in TILE_FLAGS if getattr(t, attr)],
         "available": not (t.in_void or t.destroyed),
     }
     if t.item is not None:

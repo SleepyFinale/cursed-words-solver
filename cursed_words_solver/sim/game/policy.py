@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cursed_words_solver.sim.game.agent import Action, Candidates, WordOption, apply, clone, determinize, clears, legal_actions, submit_action
+from cursed_words_solver.sim.game.challenges import active_challenges
 from cursed_words_solver.sim.game.core import Rng
 from cursed_words_solver.sim.game.encounter import Encounter
 from cursed_words_solver.sim.game.player import ENCOUNTER_NODES, GRIDS_PER_ROUND, NUMBER_OF_STAGES, Node
@@ -209,13 +210,23 @@ DEFAULT_PLAN = "Curse"
 DEFAULT_PLAN_CHARS = {"SamGambit": "Chess", "SockHead": "Chess"}
 
 _GENERIC_FUNCTIONS = frozenset({"GenericAdditive", "GenericMultiplier"})
-# Build direction -> (its build tag, the tags of the items that generate what it scores on)
-BUILD_PLANS: dict[str, tuple[str, tuple[str, ...]]] = {
+# Build direction -> (its build tag(s), the tags of the items that generate what it scores on)
+BUILD_PLANS: dict[str, tuple[str | tuple[str, ...], tuple[str, ...]]] = {
     **{n: (f"{n}Build", (f"{n}Generator",)) for n in (
         "Red", "Blue", "Void", "Shiny", "Blank", "Rainbow", "Numbers", "Chess", "Cards", "Curse", "Consumable")},
     "Cash": ("CashBuild", ("CashGenerator", "CurrencyGenerator")),
     "ScatteredItems": ("ScatteredItemsBuild", ("ItemScatterer",)),
     "Colourless": ("ColourlessBuild", ("ColourlessBuild",)),
+    # DLC (append-only, as ``rl.targets.PLANS``)
+    "Dice": ("DiceBuild", ("DiceGenerator",)),
+    "Dominoes": ("DominoBuild", ("DominoGenerator",)),
+    "Wires": ("WireBuild", ("WireGenerator",)),
+    "Zodiac": (("ZodiacMixedBuild", "ZodiacSpecificBuild"), ("ZodiacMixedGenerator", "ZodiacSpecificGenerator")),
+    "Brackets": ("BracketsBuild", ("BracketsGenerator",)),
+    "Hypercurse": ("HyperCursedBuild", ("HyperCursedGenerator",)),
+    "Lowercase": ("LowerCaseBuild", ("LowerCaseGenerator",)),
+    "NegativeNumbers": ("NegativeNumbersBuild", ("NegativeNumbersGenerator",)),
+    "Forever": ("ForeverTileBuild", ("ForeverTileGenerator",)),
 }
 # Quests the default plan fits badly (2026-11-12 traces + 8-seed A/Bs): Curse items cannot score
 # in Cursophobia and add positive score in Two Wrongs; under Playing Favourites the plan's buys
@@ -298,7 +309,7 @@ def plan_class(plan: str, game_class: str) -> str:
     build, generators = BUILD_PLANS[plan]
     if any(g in tags for g in generators):
         return "generator"
-    if build in tags or any(g in deps for g in generators):
+    if any(b in tags for b in ((build,) if isinstance(build, str) else build)) or any(g in deps for g in generators):
         return "fits"
     if any(t.endswith(("Build", "Generator")) or t == "ItemScatterer" for t in tags) \
             and not _GENERIC_FUNCTIONS.intersection(row.get("function_tags") or ()):
@@ -392,8 +403,8 @@ class PowerPolicy(Policy):
     def _tune(self, game: "Game") -> None:
         """Switch to this character's / crown's settings (``char_overrides``) at a new run."""
         p = game.player
-        ch = p.run.challenge
-        quest = ch.game_class if ch is not None else None
+        quests = [c.game_class for c in active_challenges(p.run)]   # several: the one that fixes the plan
+        quest = next((q for q in quests if q in QUEST_PLANS), quests[0] if quests else None)
         key = (p.character, p.run.ascension, quest)
         if key == getattr(self, "_tune_key", None):
             return

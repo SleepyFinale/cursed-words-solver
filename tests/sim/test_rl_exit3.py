@@ -217,7 +217,7 @@ def test_main_early_end_to_end(tmp_path, monkeypatch):
     out = tmp_path / "exit3"
     X.main(["--mode", "early", "--dir", str(out), "--policy", str(pol), "--workers", "0", "--runs", "10",
             "--crown-weights", "0,0,0,0,1,1,1,1", "--quest-share", "0", "--targets-mix", "free", "--pivot", "off",
-            "--char-weights", "SockHead=100", "--curriculum", "-"])
+            "--char-weights", "SockHead=1000", "--curriculum", "-"])
     assert len(seen) == 10
     for j in seen:
         assert j["search"]["mode"] == "race" and j["labels"] == 3 and j["per_stage"] == 1 and j["follow"] == "policy"

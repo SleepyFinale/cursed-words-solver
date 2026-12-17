@@ -224,11 +224,23 @@ The tools available to an encoder:
   (`encode_error:<type>:...`). So does an int that does not fit its native field type
   (`int32`/`uint8`/...): the extension raises instead of truncating.
 
+## Containers (ABI 4)
+
+RandomAccessMemory, Frankenstein and Snapshot compile (`native._container`, `plan.h`
+`ItemKind`). A RAM / Frankenstein record is `IK_CONTAINER`: the frame applies each part record
+once, in order, whatever the entry's repeats, and Hourglass never reverses the parts. A
+Snapshot record is `IK_REDIRECT`: its `nested[0]` record is applied `reps` times, or nothing
+when the target has no TILE / WORD / SUBMISSION hook (Scissors included). Every part and
+target gets a record of its **own**, because Python clones it with its container, so
+`self_rec(c, r)` of a part is never a slot record, and `c.O->stickers` / `all_items` never
+contain a part. A nested container part is not expanded again (spec C8). A hook that tests
+container membership must get it from Python; Arrivals / Departures do so through their
+extras (`native._frankenstein_extras`).
+
 ## v1 fallbacks the frame already handles (do not re-implement)
 
 At compile time the frame falls back for:
 * `dlc_ref` plans;
-* containers (RAM, Frankenstein, Snapshot, anything with `nested`);
 * unported or monkeypatched hooked classes;
 * non-int or out-of-range values (int64 in Python, the field type in the extension);
 * one stateful instance in two slots (`dup_stateful`);

@@ -495,17 +495,17 @@ def test_scattered_vl_inconsistent_class_falls_back():
         check(plan, p, ref=False)  # _score_fast's memo may legitimately differ from _score_ref here
 
 
-def test_scattered_containers_stay_on_python():
-    # Scattered containers are never seen on real boards (0 of the recorded round logs):
-    # applied as parts (calc._apply_dyn, spec C8), they stay on Python.  A nested Evil
-    # Monkey (path-position wobbly, not caught by dlc_ref) is excluded from the tables.
+def test_scattered_containers():
+    # Scattered containers (never seen on real boards so far) run natively as their parts
+    # (calc._apply_dyn, spec C8; test_native_containers.py).  A nested Evil Monkey
+    # (path-position wobbly, not caught by dlc_ref) is excluded from the wobbly tables.
     rows = grid(4)
     rows[0][1] = _scat("RandomAccessMemory", nested=["Queen"])
     rows[1][1] = _scat("Snapshot", nested=["EvilMonkey"])
     rows[2][2] = _scat("Queen")
     plan = plan_of(rows, stickers=[item("Abacus")])
     assert native.compile_reason(plan) is None
-    assert _fallback_reason(plan, [0, 1, 2]) == "scattered_unsupported"
+    assert _fallback_reason(plan, [0, 1, 2]) is None
     assert _fallback_reason(plan, [0, 5, 2]) == "scattered_vl"
     assert _fallback_reason(plan, [0, 10, 3]) is None
     for p in ([0, 1, 2], [0, 5, 2], [0, 10, 3], [1, 10, 5]):

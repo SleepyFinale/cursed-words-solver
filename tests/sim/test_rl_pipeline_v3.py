@@ -15,6 +15,8 @@ from cursed_words_solver.rl import pipeline  # noqa: E402
 from cursed_words_solver.rl import store  # noqa: E402
 from cursed_words_solver.rl.evaluate import cache_key, champion_eval_path, run_arm  # noqa: E402
 
+N_GATE = 4 * 8 * 22 + 2 * 31 + 264   # gate_jobs + themed_gate_jobs
+
 
 @pytest.fixture()
 def home(tmp_path, monkeypatch):
@@ -157,7 +159,7 @@ def test_seed_copies_champion_rows_under_the_name_a_fresh_ppo3_reads(home):
     plan = pipeline.v3_seed_plan()
     assert plan["ok"] and plan["src"].endswith("champion_u425.jsonl") and plan["stamp"] == 425
     info = pipeline.seed_ppo3(args)
-    assert info["champion_rows"] == len(jobs) == 548
+    assert info["champion_rows"] == len(jobs) == N_GATE
     ev = home / "ppo3" / "eval"
     # rl.ppo on a fresh dir: champion_update 0 -> run_arm("champion_u0", ...) on eval/: nothing left to play
     got = run_arm("champion_u0", "unused.pt", jobs, out_dir=ev, pool=object(), verbose=False)
@@ -187,11 +189,11 @@ def test_seed_partial_rows_and_started_ppo3(home):
     jobs = _fake_ppo2(home, n_rows=100)
     args = _pargs(["--v3"])
     assert pipeline.seed_ppo3(args)["champion_rows"] == 100
-    assert not pipeline.v3_stages(args)[0]["done"]   # rl.ppo plays the other 448
+    assert not pipeline.v3_stages(args)[0]["done"]   # rl.ppo plays the rest
     (home / "ppo3" / "ckpt.pt").write_bytes(b"x")
     assert pipeline.seed_ppo3(args) == {"skipped": "ppo3 already started"}
     assert pipeline.v3_stages(args)[0]["done"]
-    assert len(jobs) == 548
+    assert len(jobs) == N_GATE
 
 
 def test_seed_replay_champion_copies_no_champion_rows(home, capsys):
@@ -251,7 +253,7 @@ def test_run_v3_seeds_then_runs_ppo3_with_exit2(home, monkeypatch):
     # own STOP files cleared, ppo2's (paused run) kept; seeded rows in place
     assert not (home / "ppo3" / "STOP").exists() and not (home / "exit2" / "STOP").exists()
     assert (home / "ppo2" / "STOP").exists() and _snapshot(home / "ppo2") == before
-    assert len(store.read_jsonl(home / "ppo3" / "eval" / "champion_u0.jsonl")) == 548
+    assert len(store.read_jsonl(home / "ppo3" / "eval" / "champion_u0.jsonl")) == N_GATE
     # the global pause stops before anything runs
     calls.clear()
     (home / "STOP").touch()

@@ -175,12 +175,15 @@ faster with identical results. The beam also stopped re-deriving words from the 
   1.5x, so the deterministic exact search (enumeration, tiers, beam, shortlist) moved to C++ as
   well, with the Python code kept as the reference and the fallback. Results are bit-identical:
   real PPO episodes play the same actions, rewards and outcomes with and without it. Measured
-  with real PPO episodes: 2.5x steps/s in one process and 1.6x for the 6-worker training pool,
-  where long Nat-H4 episodes still dominate the tail because her Random Access Memory pin (a
-  container) is not ported yet. F8 is 1.6-1.9x faster on boards the native scorer covers, but
-  DLC boards still run on Python. Details: [native/RESULTS.md](native/RESULTS.md). The cost
-  is a C++ copy of the item hooks to re-port on game updates. A hook that is not ported keeps
-  its plan on Python, so a missing port stays correct and is only slower.
+  with real PPO episodes: 2.5x steps/s in one process and 1.6x for the 6-worker training pool.
+  Container items (Nat-H4's Random Access Memory pin, Frankenstein, Snapshot) are ported too
+  (RESULTS.md section 8), and the simulator now copies its state once per decision instead of
+  once per afterstate: together 2.4x more single-process steps/s than before (3.8x on Nat-H4)
+  and 1.5x summed pool episode time, with identical trajectories (RESULTS.md section 9).
+  F8 is 1.6-1.9x faster on boards the native scorer covers, but DLC boards still run on Python.
+  Details: [native/RESULTS.md](native/RESULTS.md). The cost is a C++ copy of the item hooks to
+  re-port on game updates. A hook that is not ported keeps its plan on Python, so a missing
+  port stays correct and is only slower.
 - **GPU: not a fit.** The search is a branchy tree walk with tiny per-node work and a
   Python-side scorer. Kernel launch latency and divergence would cost more than they save,
   and CUDA would add gigabytes to the bundled solver.

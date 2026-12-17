@@ -24,7 +24,10 @@ if TYPE_CHECKING:  # pragma: no cover
 
 # Fixed, APPEND-ONLY order (obs columns ``target:{p}``).
 PLANS: tuple[str, ...] = ("Red", "Blue", "Void", "Shiny", "Blank", "Rainbow", "Numbers", "Chess", "Cards", "Curse",
-                          "Consumable", "Cash", "ScatteredItems", "Colourless")
+                          "Consumable", "Cash", "ScatteredItems", "Colourless",
+                          # DLC (obs v5)
+                          "Dice", "Dominoes", "Wires", "Zodiac", "Brackets", "Hypercurse", "Lowercase",
+                          "NegativeNumbers", "Forever")
 assert set(PLANS) == set(_policy.BUILD_PLANS), "rl.targets.PLANS out of sync with policy.BUILD_PLANS"
 
 FREE = ""   # no target: the policy chooses (today's behaviour)
@@ -42,6 +45,25 @@ THEMES: dict[str, tuple[str, ...]] = {
     "SockHead": ("Curse", "Chess"),
     "Spike": ("Cash", "Curse"),
     "WetDennis": ("Red", "Blue", "Rainbow"),
+    # DLC characters: what their pin makes (intro kits agree; untested, training is off)
+    "BonesTheDog2": ("Dice",),
+    "HayleyBayles2": ("NegativeNumbers", "Numbers"),
+    "NathaServo2": ("Wires",),
+    "NinaNix2": ("Zodiac",),
+    "Octacles2": ("Hypercurse", "Curse"),
+    "PrismaticBean2": ("Rainbow",),
+    "SamGambit2": ("Dominoes",),
+    "SandySaguaro2": ("Forever", "Rainbow"),
+    "SockHead2": ("Curse", "Chess"),
+    "Spike2": ("Brackets",),
+    "WetDennis2": ("Lowercase",),
+}
+
+# Plan -> the archetype its items belong to; a run that excludes it can't follow the plan.
+PLAN_ARCHETYPES: dict[str, str] = {
+    "Rainbow": "Rainbow", "Numbers": "Numbers", "NegativeNumbers": "Numbers", "Chess": "Chess", "Cards": "Cards",
+    "Curse": "Cursed", "Dice": "Dice", "Dominoes": "Dominoes", "Wires": "Wires", "Zodiac": "Zodiac",
+    "Brackets": "Brackets", "Hypercurse": "Hypercurse", "Lowercase": "Lowercase",
 }
 
 # Plans a run may be given at random (Colourless is the Chromaphobia quest's plan only).
@@ -102,6 +124,16 @@ def teacher_plan(target: str, character: str, quest: str | None) -> str:
     if plan and quest in _policy.QUEST_PLANS:
         plan = _policy.QUEST_PLANS[quest]
     return plan
+
+
+def playable(target: str, run) -> bool:
+    """Whether the run's included archetypes (and the DLC setting) leave the target's items in
+    the pools; they are only known once the run has started."""
+    from cursed_words_solver.sim.game.archetypes import included
+
+    have = included(run)
+    return all(PLAN_ARCHETYPES.get(p, have[0]) in have
+               and not (p == "Forever" and getattr(run, "dlc_disabled", False)) for p in parse(target))
 
 
 def display(target: str) -> str:

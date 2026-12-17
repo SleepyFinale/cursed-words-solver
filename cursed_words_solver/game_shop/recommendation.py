@@ -21,7 +21,8 @@ from cursed_words_solver.models import Loadout, ShopOffer, ShopState
 from cursed_words_solver.game_shop.metadata import lookup_metadata_for_slug
 
 _DEFAULT_UNLOCKS = frozenset(
-    {"numbers", "chess", "cards", "cursed"}
+    {"numbers", "chess", "cards", "cursed", "dice", "dominoes", "hypercurse", "negative_numbers",
+     "lowercase", "wires", "brackets", "zodiac"}
 )
 
 _BASE_SYNERGY_TAGS = [
@@ -43,6 +44,15 @@ _UNLOCK_TAG_MAP = {
     "chess": (ItemTag.CHESS_BUILD,),
     "cards": (ItemTag.CARDS_BUILD,),
     "cursed": (ItemTag.CURSE_BUILD,),
+    # DLC bulk unlocks, in GetBuildSynergyTags order (ForeverTileBuild is never added there)
+    "dice": (ItemTag.DICE_BUILD,),
+    "dominoes": (ItemTag.DOMINO_BUILD,),
+    "hypercurse": (ItemTag.HYPER_CURSED_BUILD,),
+    "negative_numbers": (ItemTag.NEGATIVE_NUMBERS_BUILD,),
+    "lowercase": (ItemTag.LOWERCASE_BUILD,),
+    "wires": (ItemTag.WIRE_BUILD,),
+    "brackets": (ItemTag.BRACKETS_BUILD,),
+    "zodiac": (ItemTag.ZODIAC_MIXED_BUILD, ItemTag.ZODIAC_SPECIFIC_BUILD),
 }
 
 
@@ -467,6 +477,19 @@ def build_functions_advice_to_level(
     return _filter_owned_upgrades(result, inventory)
 
 
+# DLC builds whose tiles are one glyph (curse name as in ``engine.model`` / the sim's tiles)
+_GLYPH_BUILDS = {
+    ItemTag.DICE_BUILD: "dice",
+    ItemTag.DOMINO_BUILD: "domino",
+    ItemTag.WIRE_BUILD: "wire",
+    ItemTag.BRACKETS_BUILD: "bracket",
+    ItemTag.HYPER_CURSED_BUILD: "hyper_curse",
+    ItemTag.ZODIAC_MIXED_BUILD: "zodiac",
+    ItemTag.ZODIAC_SPECIFIC_BUILD: "zodiac",
+    ItemTag.LOWERCASE_BUILD: "lowercase",
+}
+
+
 def _tile_matches_build(tile: GameShopTile, build: ItemTag) -> bool:
     color = (tile.color or "").lower()
     curse = (tile.curse or "").lower()
@@ -500,9 +523,13 @@ def _tile_matches_build(tile: GameShopTile, build: ItemTag) -> bool:
     if build == ItemTag.SCATTERED_ITEMS_BUILD:
         return curse == "item"
     if build == ItemTag.CURSE_BUILD:
-        return curse not in {"", "letter", "colorless", "currency"}
+        return curse not in {"", "letter", "lowercase", "colorless", "currency"}
     if build == ItemTag.CARDS_BUILD:
         return curse in {"card", "bespoke_card", "joker"} or "card" in curse
+    if build in _GLYPH_BUILDS:
+        return curse == _GLYPH_BUILDS[build]
+    if build == ItemTag.NEGATIVE_NUMBERS_BUILD:
+        return curse == "number" and (tile.letter or "").lstrip().startswith(("-", "\u2212"))
     if build == ItemTag.CONSUMABLE_BUILD:
         return True
     return False

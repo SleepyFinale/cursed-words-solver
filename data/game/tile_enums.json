@@ -91,8 +91,32 @@
         "value": 8
       },
       {
-        "name": "None",
+        "name": "Wire",
         "value": 9
+      },
+      {
+        "name": "Dice",
+        "value": 10
+      },
+      {
+        "name": "HyperCurse",
+        "value": 11
+      },
+      {
+        "name": "Domino",
+        "value": 12
+      },
+      {
+        "name": "Zodiac",
+        "value": 13
+      },
+      {
+        "name": "Bracket",
+        "value": 14
+      },
+      {
+        "name": "None",
+        "value": 15
       }
     ],
     "ChessPiece": [
@@ -149,6 +173,340 @@
       {
         "name": "Joker",
         "value": 5
+      }
+    ],
+    "CurseType": [
+      {
+        "name": "Blank",
+        "value": 0
+      },
+      {
+        "name": "Number",
+        "value": 1
+      },
+      {
+        "name": "Chess",
+        "value": 2
+      },
+      {
+        "name": "Card",
+        "value": 3
+      },
+      {
+        "name": "Wobbly",
+        "value": 4
+      },
+      {
+        "name": "Currency",
+        "value": 5
+      },
+      {
+        "name": "Arrow",
+        "value": 6
+      },
+      {
+        "name": "ScatteredItem",
+        "value": 7
+      },
+      {
+        "name": "Wire",
+        "value": 8
+      },
+      {
+        "name": "Dice",
+        "value": 9
+      },
+      {
+        "name": "Hyper",
+        "value": 10
+      },
+      {
+        "name": "Domino",
+        "value": 11
+      },
+      {
+        "name": "Bracket",
+        "value": 12
+      },
+      {
+        "name": "Zodiac",
+        "value": 13
+      },
+      {
+        "name": "None",
+        "value": 14
+      }
+    ],
+    "ItemTag": [
+      {
+        "name": "NoBuild",
+        "value": 0
+      },
+      {
+        "name": "BlueBuild",
+        "value": 1
+      },
+      {
+        "name": "RedBuild",
+        "value": 2
+      },
+      {
+        "name": "ShinyBuild",
+        "value": 3
+      },
+      {
+        "name": "VoidBuild",
+        "value": 4
+      },
+      {
+        "name": "BlueGenerator",
+        "value": 5
+      },
+      {
+        "name": "RedGenerator",
+        "value": 6
+      },
+      {
+        "name": "ShinyGenerator",
+        "value": 7
+      },
+      {
+        "name": "VoidGenerator",
+        "value": 8
+      },
+      {
+        "name": "BlankBuild",
+        "value": 9
+      },
+      {
+        "name": "BlankGenerator",
+        "value": 10
+      },
+      {
+        "name": "CashBuild",
+        "value": 11
+      },
+      {
+        "name": "CashGenerator",
+        "value": 12
+      },
+      {
+        "name": "ColourlessBuild",
+        "value": 13
+      },
+      {
+        "name": "ConsumableGenerator",
+        "value": 14
+      },
+      {
+        "name": "WordEntryManipulation",
+        "value": 15
+      },
+      {
+        "name": "RainbowBuild",
+        "value": 16
+      },
+      {
+        "name": "ConsumableBuild",
+        "value": 17
+      },
+      {
+        "name": "NumbersBuild",
+        "value": 18
+      },
+      {
+        "name": "NumbersGenerator",
+        "value": 19
+      },
+      {
+        "name": "CardsBuild",
+        "value": 20
+      },
+      {
+        "name": "CardsGenerator",
+        "value": 21
+      },
+      {
+        "name": "ChessBuild",
+        "value": 22
+      },
+      {
+        "name": "ChessGenerator",
+        "value": 23
+      },
+      {
+        "name": "CurseBuild",
+        "value": 24
+      },
+      {
+        "name": "CurseGenerator",
+        "value": 25
+      },
+      {
+        "name": "CurrencyGenerator",
+        "value": 26
+      },
+      {
+        "name": "ArrowBuild",
+        "value": 27
+      },
+      {
+        "name": "ArrowGenerator",
+        "value": 28
+      },
+      {
+        "name": "BigNumbersBuild",
+        "value": 29
+      },
+      {
+        "name": "ScatteredItemsBuild",
+        "value": 30
+      },
+      {
+        "name": "ItemScatterer",
+        "value": 31
+      },
+      {
+        "name": "WireBuild",
+        "value": 32
+      },
+      {
+        "name": "WireGenerator",
+        "value": 33
+      },
+      {
+        "name": "DiceBuild",
+        "value": 34
+      },
+      {
+        "name": "DiceGenerator",
+        "value": 35
+      },
+      {
+        "name": "WobblyBuild",
+        "value": 36
+      },
+      {
+        "name": "WobblyGenerator",
+        "value": 37
+      },
+      {
+        "name": "HyperCursedBuild",
+        "value": 38
+      },
+      {
+        "name": "HyperCursedGenerator",
+        "value": 39
+      },
+      {
+        "name": "LowerCaseBuild",
+        "value": 40
+      },
+      {
+        "name": "LowerCaseGenerator",
+        "value": 41
+      },
+      {
+        "name": "DominoBuild",
+        "value": 42
+      },
+      {
+        "name": "DominoGenerator",
+        "value": 43
+      },
+      {
+        "name": "ZodiacMixedBuild",
+        "value": 44
+      },
+      {
+        "name": "ZodiacMixedGenerator",
+        "value": 45
+      },
+      {
+        "name": "ZodiacSpecificBuild",
+        "value": 46
+      },
+      {
+        "name": "ZodiacSpecificGenerator",
+        "value": 47
+      },
+      {
+        "name": "BracketsBuild",
+        "value": 48
+      },
+      {
+        "name": "BracketsGenerator",
+        "value": 49
+      },
+      {
+        "name": "NegativeNumbersBuild",
+        "value": 50
+      },
+      {
+        "name": "NegativeNumbersGenerator",
+        "value": 51
+      },
+      {
+        "name": "ForeverTileBuild",
+        "value": 52
+      },
+      {
+        "name": "ForeverTileGenerator",
+        "value": 53
+      }
+    ],
+    "ArchetypeExclusionTag": [
+      {
+        "name": "None",
+        "value": 0
+      },
+      {
+        "name": "Rainbow",
+        "value": 1
+      },
+      {
+        "name": "Numbers",
+        "value": 2
+      },
+      {
+        "name": "Chess",
+        "value": 3
+      },
+      {
+        "name": "Cards",
+        "value": 4
+      },
+      {
+        "name": "Cursed",
+        "value": 5
+      },
+      {
+        "name": "Wires",
+        "value": 6
+      },
+      {
+        "name": "Dice",
+        "value": 7
+      },
+      {
+        "name": "Lowercase",
+        "value": 8
+      },
+      {
+        "name": "Dominoes",
+        "value": 9
+      },
+      {
+        "name": "Zodiac",
+        "value": 10
+      },
+      {
+        "name": "Brackets",
+        "value": 11
+      },
+      {
+        "name": "Hypercurse",
+        "value": 12
       }
     ]
   }

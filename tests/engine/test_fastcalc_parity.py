@@ -61,9 +61,10 @@ def _record(cands, finds):
     C.use_fastcalc(False)
     ref = EnginePlan._score_ref
 
-    def spy(self, path, word="", *, words=None):
-        calls.append((self, list(path), word, words))
-        return ref(self, path, word, words=words)
+    def spy(self, path, word="", *, words=None, groups=None):
+        if groups is None:  # word groups (DLC) always use the reference scorer
+            calls.append((self, list(path), word, words))
+        return ref(self, path, word, words=words, groups=groups)
 
     EnginePlan.score = spy
     try:

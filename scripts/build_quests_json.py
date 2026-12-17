@@ -39,6 +39,11 @@ _UNLOCK: dict[str, str | None] = {
     "PlayingFavourites": "base_camp",
     "ColourSwap": "can_of_beans",
     "SpeedrunChallenge": None,
+    "CursedClubhouseChallenge": None,
+    "DLCSandyUnlock": None,
+    "DLCMegUnlock": None,
+    "DLCHumanBoyUnlock": None,
+    "DLCBeansUnlock": None,
 }
 
 _STEAM: dict[str, str] = {
@@ -68,6 +73,7 @@ _STEAM: dict[str, str] = {
     "PlayingFavourites": "ACH_PLAYING_FAVOURITES",
     "ColourSwap": "ACH_CHROMATIC_ABERRATION",
     "SpeedrunChallenge": "ACH_WERE_FINALLY_LANDING",
+    "CursedClubhouseChallenge": "ACH_UNLOCK_THE_BASEMENT",
 }
 
 # Wiki slug overrides where game_class slug differs from wiki convention.

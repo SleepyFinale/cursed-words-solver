@@ -55,6 +55,7 @@ from cursed_words_solver.engine.model import (
     GLITCH,
     GREEN,
     LETTER_VALUES,
+    NORMAL,
     PINK,
     SEL_EN_PASSANT,
     SEL_TAKE,
@@ -99,6 +100,9 @@ class EngineResult:
     nondeterministic: bool = False
     # Inventory item counters after this submit (slug -> state), e.g. Ruler distance.
     final_states: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # The same for items held inside RAM / Snapshot / Frankenstein / Ice Cube: the holder's
+    # slug -> [(class, state) per nested item].
+    final_nested: dict[str, list[tuple[str, dict[str, Any]]]] = field(default_factory=dict)
 
     @property
     def int_score(self) -> int:
@@ -759,6 +763,8 @@ class EnginePlan:
 
         overhand: dict[int, int] = {}
         for idx, st in enumerate(stickers):
+            if playing_favourites and not any(st is it for it in inventory_items):
+                continue  # ScoreCalculation finds the Overhand in GetStickers(): favourites only
             if st is not None and st.cls == "Overhand" and idx < len(stamps) and stamps[idx] is not None:
                 overhand[idx] = st.var() or (_extra_int(extras, "overhand_level") or 1)
 
@@ -1086,6 +1092,8 @@ class EnginePlan:
             for t in currency:
                 step.money += LETTER_VALUES.get(t.letter, 1) if self.kokeshi else 1
             steps.append(step)
+        if self.prismatic:
+            _emit_wallet_add(steps[-1], tiles)
         pinks = [t for t in tiles if t.tile_type == PINK]
         if pinks:
             step = steps[-1].next()
@@ -1190,6 +1198,7 @@ class EnginePlan:
             steps=steps,
             nondeterministic=ctx.nondeterministic,
             final_states=final_states,
+            final_nested=_nested_states(character_item, stickers, stamps),
         )
 
     def _scatter_level(self, t: ETile) -> int | None:
@@ -1317,6 +1326,8 @@ class EnginePlan:
             # with the colour-cash count.
             if name == "NegativeMoney" and self.colour_cash:
                 step.wb = WordBonus(-mod * len(self.colour_cash), False)
+            elif name == "StealsMoney":
+                step.wallet_remove = 1
         elif name == "StealsMoney" and step.money > 0:
             step.money = max(step.money - mod, 0)
         elif name == "NegativeMoney" and self.money > 0:
@@ -1325,13 +1336,29 @@ class EnginePlan:
         return step
 
 
+def _emit_wallet_add(step: Step, tiles: list[ETile]) -> None:
+    """``GetColourCashFromTiles``: the game's own step, carried by the step before it."""
+    cash = [t.tile_type for t in tiles if t.tile_type != NORMAL]
+    if cash:
+        step.wallet_add = cash
+
+
+def _nested_states(*items) -> dict[str, list[tuple[str, dict[str, Any]]]]:
+    """``EngineResult.final_nested`` of (pin, stickers, stamps) after a submit."""
+    out: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for it in (items[0], *items[1], *items[2]):
+        if it is not None and it.nested:
+            out.setdefault(it.slug, [(n.cls, n.state) for n in it.nested])
+    return out
+
+
 # Classes whose scoring hooks mutate per-instance counters during a submit.
 _STATEFUL = frozenset({
     "Bicycle", "BirthdayCake", "MovieCamera", "Neapolitan", "MichaelsBook",
     "MutatingDNA", "Ruler", "ErrorItem", "MushroomUpgrade", "NestEgg",
     # DLC (dlc_items): counters kept in inst.state["f:<Field>"].
     "Owl", "Gloves", "MagicBeans", "Basket", "FrostBite", "InfiniteLoop", "Stopwatch",
-    "LifeBelt", "LucrativeInvestment", "Horoscope", "DeadBattery",
+    "LifeBelt", "LucrativeInvestment", "Horoscope", "DeadBattery", "WheelOfFortune",
 })
 
 
@@ -1777,7 +1804,7 @@ def _apply_dyn(inst: ItemInst, steps: list[Step], ctx: Ctx, n: int) -> None:
 
 def _score_fast(self: EnginePlan, path: list[int], word: str = "", *, words: list[str] | None = None,
                 groups: list[list[int]] | None = None, sels_in=None) -> EngineResult:
-    if self.dlc_ref or groups is not None or sels_in is not None or (words is not None and len(words) > 1) or " " in word.strip():
+    if self.dlc_ref or self.rng is not None or groups is not None or sels_in is not None or (words is not None and len(words) > 1) or " " in word.strip():
         return self._score_ref(path, word, words=words, groups=groups, sels_in=sels_in)
     pc = self.__dict__.get("_fastcalc") or _plan_cache(self)
     grid = self.grid
@@ -1901,6 +1928,8 @@ def _score_fast(self: EnginePlan, path: list[int], word: str = "", *, words: lis
             if t.glyph == G_CURRENCY:
                 step.money += LETTER_VALUES.get(t.letter, 1) if self.kokeshi else 1
         steps.append(step)
+    if self.prismatic:
+        _emit_wallet_add(steps[-1], tiles)
     if npink:
         step = steps[-1].next()
         for _ in range(npink):
@@ -1997,7 +2026,8 @@ def _score_fast(self: EnginePlan, path: list[int], word: str = "", *, words: lis
     for it in stamps:
         if it is not None:
             final_states.setdefault(it.slug, it.state)
-    return EngineResult(_final_score_fast(steps), steps, ctx.nondeterministic, final_states)
+    return EngineResult(_final_score_fast(steps), steps, ctx.nondeterministic, final_states,
+                        _nested_states(character_item, stickers, stamps))
 
 
 def use_fastcalc(enabled: bool) -> None:

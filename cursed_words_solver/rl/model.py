@@ -54,7 +54,8 @@ def upgrade_config(cfg: ModelConfig) -> ModelConfig:
 
     cur = {"n_global": (obs.n_global_features(), getattr(obs, "LEGACY_GLOBAL", ())),
            "n_tok_feat": (obs.n_token_features(), getattr(obs, "LEGACY_TOKEN", ())),
-           "n_act_feat": (actions.n_action_features(), getattr(actions, "LEGACY_ACTION", ()))}
+           "n_act_feat": (actions.n_action_features(), getattr(actions, "LEGACY_ACTION", ())),
+           "n_classes": (len(obs.class_vocab()), getattr(obs, "LEGACY_CLASSES", ()))}
     kw = {k: n for k, (n, old) in cur.items() if getattr(cfg, k) in old and getattr(cfg, k) < n}
     return replace(cfg, **kw) if kw else cfg
 
@@ -94,6 +95,9 @@ def pad_state(state: dict, cfg: ModelConfig) -> dict:
     for k, f in _INPUT_WEIGHTS:
         if k in out:
             out[k] = _pad_cols(out[k], getattr(cfg, f))
+    emb = out.get("cls_emb.weight")   # classes added since (the DLC items): a zero embedding
+    if emb is not None and emb.shape[0] < cfg.n_classes:
+        out["cls_emb.weight"] = torch.cat([emb, emb.new_zeros(cfg.n_classes - emb.shape[0], emb.shape[1])])
     return out
 
 

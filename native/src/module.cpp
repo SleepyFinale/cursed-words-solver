@@ -20,7 +20,7 @@ using namespace cws;
 
 namespace {
 
-constexpr int ABI_VERSION = 3;  // 3: Tile::vlk + Plan vl_table (path wobbly tables)
+constexpr int ABI_VERSION = 4;  // 3: Tile::vlk + Plan vl_table; 4: containers (ItemRec kind/parts/target, Plan parts)
 
 std::vector<std::string> tile_field_names() {
     std::vector<std::string> v;
@@ -131,7 +131,7 @@ struct NativePlan {
                std::vector<int64_t> fm_pool, std::vector<int64_t> bosses, std::vector<int64_t> poison,
                std::vector<int64_t> items, std::vector<int64_t> extras, std::vector<int64_t> dyn,
                std::vector<int64_t> unpacked, std::vector<int64_t> plan_extras, std::vector<int64_t> prev_words,
-               std::vector<int64_t> vl_table) {
+               std::vector<int64_t> vl_table, std::vector<int64_t> parts) {
         P.n_tiles = hget32(header, "n_tiles");
         P.width = hget32(header, "width");
         P.height = hget32(header, "height");
@@ -239,6 +239,10 @@ struct NativePlan {
             it.extra_len = x.extra_len;
             it.dyn_off = x.dyn_off;
             it.dyn_len = x.dyn_len;
+            it.kind = x.kind;
+            it.parts_off = x.parts_off;
+            it.parts_len = x.parts_len;
+            it.target = x.target;
             ItemState& s = it.init;
             s.nlev = x.nlev;
             s.nvar = x.nvar;
@@ -252,6 +256,32 @@ struct NativePlan {
         }
         for (size_t r = 0; r < nrec; ++r)
             P.items[r].init.dyn = P.dyn_init.data() + P.items[r].dyn_off;
+        // containers: parts are plain records (never expanded again, C8); a Snapshot target is
+        // a plain record with a hook.  Containers and redirects have no hooks of their own.
+        for (int64_t v : parts) {
+            if (v < 0 || v >= (int64_t)nrec) throw std::invalid_argument("parts: bad record");
+            P.parts.push_back((int32_t)v);
+        }
+        for (size_t r = 0; r < nrec; ++r) {
+            const ItemRec& it = P.items[r];
+            if (it.kind > IK_REDIRECT) throw std::invalid_argument("item: bad kind");
+            if (it.kind != IK_NORMAL && it.hook >= 0) throw std::invalid_argument("item: hooked container");
+            if (it.kind == IK_CONTAINER) {
+                if (it.parts_off < 0 || it.parts_len < 0 || (size_t)it.parts_off + (size_t)it.parts_len > P.parts.size())
+                    throw std::invalid_argument("item: bad parts slice");
+            } else if (it.parts_off != 0 || it.parts_len != 0) {
+                throw std::invalid_argument("item: parts on a non-container");
+            }
+            if (it.kind == IK_REDIRECT) {
+                if (it.target < -1 || it.target >= (int32_t)nrec) throw std::invalid_argument("item: bad target");
+                if (it.target >= 0 && (P.items[(size_t)it.target].kind != IK_NORMAL || P.items[(size_t)it.target].hook < 0))
+                    throw std::invalid_argument("item: target is not a hooked plain record");
+            } else if (it.target != 0) {
+                throw std::invalid_argument("item: target on a non-redirect");
+            }
+        }
+        for (int32_t v : P.parts)
+            if (P.items[(size_t)v].kind != IK_NORMAL) throw std::invalid_argument("parts: not a plain record");
         for (const Tile& t : P.tiles) {
             if (t.scat >= (int32_t)nrec || t.scat < SC_VL) throw std::invalid_argument("tile: bad scat");
             if (t.fm_off < 0 || t.fm_len < 0 || (size_t)t.fm_off + (size_t)t.fm_len > P.fm_pool.size())
@@ -479,10 +509,12 @@ NB_MODULE(cws_native, m) {
     nb::class_<NativePlan>(m, "Plan")
         .def(nb::init<nb::dict, std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>,
                       std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>,
-                      std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>>(),
+                      std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>, std::vector<int64_t>,
+                      std::vector<int64_t>>(),
              nb::arg("header"), nb::arg("tiles"), nb::arg("at_xy"), nb::arg("fm_pool"), nb::arg("bosses"),
              nb::arg("poison"), nb::arg("items"), nb::arg("extras"), nb::arg("dyn"), nb::arg("unpacked"),
-             nb::arg("plan_extras"), nb::arg("prev_words"), nb::arg("vl_table") = std::vector<int64_t>())
+             nb::arg("plan_extras"), nb::arg("prev_words"), nb::arg("vl_table") = std::vector<int64_t>(),
+             nb::arg("parts") = std::vector<int64_t>())
         .def("add_order", &NativePlan::add_order, nb::arg("ch").none(), nb::arg("sticker_objs"), nb::arg("stamp_objs"),
              nb::arg("pin"), nb::arg("stickers"), nb::arg("stamps"), nb::arg("all_items"), nb::arg("entries"))
         .def("find_order", [](NativePlan& p, nb::handle plan) { return p.find_order(plan.ptr()); })
@@ -495,6 +527,7 @@ NB_MODULE(cws_native, m) {
         .def_prop_ro("n_prev_words", [](NativePlan& p) { return p.P.prev_words.size(); })
         .def_prop_ro("last_prev", [](NativePlan& p) { return p.P.last_prev; })
         .def_prop_ro("unpacked", [](NativePlan& p) { return p.P.unpacked; })
+        .def_prop_ro("parts", [](NativePlan& p) { return p.P.parts; })
         .def("item_stateful", [](NativePlan& p, int r) {
             if (r < 0 || r >= (int)p.P.items.size()) throw nb::index_error();
             return (bool)p.P.items[(size_t)r].stateful;

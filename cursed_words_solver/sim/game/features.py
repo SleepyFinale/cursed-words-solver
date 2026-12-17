@@ -16,18 +16,27 @@ Layout (all float32):
   summed over the inventory by level, so a rare class borrows from the classes it shares
   descriptors with. Shop stock is deliberately absent: a restock's after-state would
   otherwise show the stock the clone's RNG is about to deal, which the real game hides.
+- v5 (DLC): number of quests, DLC character, included archetypes, the colour-cash wallet
+  (Beans 2) and the custom bag.
+
+Every vocabulary and column layout is append-only: ``data/game/rl_vocab.json`` freezes the
+names and columns in use, so a catalog change never moves an existing column or class id
+(``scripts/update_rl_vocab.py`` appends the new ones).
 """
 
 from __future__ import annotations
 
+import json
 import math
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
 import numpy as np
 
+from cursed_words_solver.paths import data_path
+from cursed_words_solver.sim.game import archetypes
 from cursed_words_solver.sim.game import core as C
-from cursed_words_solver.sim.game.challenges import QUESTS
+from cursed_words_solver.sim.game.challenges import QUESTS, active_challenges
 from cursed_words_solver.sim.game.items import catalog_rows
 from cursed_words_solver.sim.game.player import ENCOUNTER_NODES, Node, boss_rows, character_rows
 
@@ -35,15 +44,49 @@ if TYPE_CHECKING:  # pragma: no cover
     from cursed_words_solver.sim.game.run import Game
 
 
+DLC_GLYPHS = ("wire", "dice", "hyper_curse", "domino", "zodiac", "bracket")   # core.Tile.glyph (B2)
+
+
+@lru_cache(maxsize=1)
+def frozen_vocab() -> dict:
+    """``data/game/rl_vocab.json``: {"names": {vocabulary: [...]}, "layouts": {obs version:
+    {layout: the columns that version appended}}}."""
+    return json.loads(data_path("data", "game", "rl_vocab.json").read_text(encoding="utf-8"))
+
+
+def _append(frozen: list[str], current: list[str]) -> list[str]:
+    """Frozen names first, in their order (kept even when nothing uses them any more)."""
+    seen = set(frozen)
+    return [*frozen, *(n for n in current if n not in seen)]
+
+
+def layout(kind: str, computed: list[str], version: int | None = None) -> list[str]:
+    """Columns of a layout ("token", "global", "action", "classes", "features"): the frozen ones,
+    then any ``computed`` column not in the file yet. ``version``: the layout as that obs
+    version had it (4 = the last one before the DLC), for decoding its shards."""
+    frozen: list[str] = []
+    for v, cols in sorted(frozen_vocab()["layouts"].items(), key=lambda kv: int(kv[0])):
+        if version is None or int(v) <= version:
+            frozen += cols.get(kind, ())
+    return frozen if version is not None else _append(frozen, computed)
+
+
 @lru_cache(maxsize=1)
 def _vocab() -> dict[str, list[str]]:
+    frozen = frozen_vocab()["names"]
+    return {k: _append(frozen.get(k, []), v) for k, v in _catalog_vocab().items()}
+
+
+def _catalog_vocab() -> dict[str, list[str]]:
+    """The vocabularies as the catalog and the game enums have them now."""
     return {
         "items": sorted(catalog_rows()),
         "bosses": sorted(boss_rows()),
         "characters": sorted(character_rows()),
         "quests": sorted(QUESTS),
         "nodes": [n.name for n in Node],
-        "glyphs": [C.G_LETTER, C.G_BLANK, C.G_NUMBER, C.G_FRACTION, C.G_CHESS, C.G_CARD, C.G_CURRENCY, C.G_ARROW, C.G_ITEM],
+        "glyphs": [C.G_LETTER, C.G_BLANK, C.G_NUMBER, C.G_FRACTION, C.G_CHESS, C.G_CARD, C.G_CURRENCY, C.G_ARROW, C.G_ITEM,
+                   *DLC_GLYPHS],
         "types": list(C.ALL_TILE_TYPES),
         "tags": sorted({t for r in catalog_rows().values() for t in (r.get("tags") or ())}),
         "descriptors": _descriptor_names(),
@@ -51,7 +94,7 @@ def _vocab() -> dict[str, list[str]]:
 
 
 _DESC_KEYS = (("tags", "tag"), ("function_tags", "ftag"), ("dependency_tags", "dep"),
-              ("relevant_colours", "colour"), ("rarity", "rarity"))
+              ("relevant_colours", "colour"), ("rarity", "rarity"), ("archetype_exclusion_tags", "arch"))
 
 
 def _values(row: dict, key: str) -> list:
@@ -73,7 +116,7 @@ def item_descriptors() -> tuple[dict[str, int], np.ndarray]:
     class *is* (tags, function tags, dependency tags, relevant colours, rarity, sticker /
     stamp, food / animal, unsellable, log base cost), shared across classes so a value
     model can generalise to classes it rarely sees."""
-    names = _descriptor_names()
+    names = _vocab()["descriptors"]
     col = {n: i for i, n in enumerate(names)}
     classes = sorted(catalog_rows())
     D = np.zeros((len(classes), len(names)), dtype=np.float32)
@@ -123,12 +166,47 @@ def feature_names() -> list[str]:
     names += [f"syn:{t}" for t in v["tags"]] + [f"unmet:{t}" for t in v["tags"]]
     names += [f"pos:{i}" for i in v["items"]] + [f"ivar:{i}" for i in v["items"]] + [f"ictr:{i}" for i in v["items"]]
     names += [f"desc:{d}" for d in v["descriptors"]]
-    return names
+    # v5 (DLC)
+    names += ["n_quests", "dlc_char", "colour_cash_mode", "colour_cash_n", "custom_bag_n"]
+    names += [f"archetype:{a}" for a in archetypes.ARCHETYPES] + [f"wallet:{t}" for t in v["types"]]
+    return layout("features", names)
+
+
+def is_dlc_character(character: str) -> bool:
+    return bool(character_rows().get(character, {}).get("is_dlc"))
+
+
+def piggy_bank(p) -> int:
+    """The Piggy Bank's savings (``RunProgress``)."""
+    return int(p.run.piggy_bank or 0)
+
+
+def dlc_state(p) -> dict[str, float]:
+    """DLC columns shared by ``encode`` and ``rl.obs.build_global`` (raw counts). The player and
+    run attributes come from B2 / B3 and read as "none" where a state lacks them."""
+    run = p.run
+    wallet = getattr(p, "colour_cash", None) or ()
+    out = {"dlc_char": float(is_dlc_character(p.character)),
+           "colour_cash_mode": float(bool(getattr(p, "colour_cash_mode", False))),
+           "colour_cash_n": float(len(wallet)),
+           "custom_bag_n": float(len(getattr(run, "custom_bag_tiles", None) or ()))}
+    for c in wallet:
+        out[f"wallet:{c}"] = out.get(f"wallet:{c}", 0.0) + 1.0
+    for a in archetypes.included(run):
+        out[f"archetype:{a}"] = 1.0
+    return out
 
 
 @lru_cache(maxsize=1)
 def _index() -> dict[str, int]:
     return {n: i for i, n in enumerate(feature_names())}
+
+
+@lru_cache(maxsize=1)
+def _desc_columns() -> np.ndarray:
+    """Column of each descriptor (they are not contiguous: new ones are appended)."""
+    idx = _index()
+    return np.array([idx[f"desc:{d}"] for d in _vocab()["descriptors"]], dtype=np.int64)
 
 
 def _counter(fields: dict) -> float:
@@ -190,11 +268,12 @@ def encode(game: "Game", *, form_ratio: float = 0.0) -> np.ndarray:
     put("n_tiles", len(p.tiles()))
     put("uncursed_faced", float(p.has_faced_uncursed_boss))
     put("cursed_defeated", len(run.cursed_bosses_defeated))
-    put("has_challenge", float(run.challenge is not None))
+    quests = active_challenges(run)
+    put("has_challenge", float(bool(quests)))
     put(f"node:{run.node.name}", 1.0)
     put(f"char:{p.character}", 1.0)
-    if run.challenge is not None:
-        put(f"quest:{run.challenge.game_class}", 1.0)
+    for ch in quests:
+        put(f"quest:{ch.game_class}", 1.0)
     for it in p.all_items_including_nested(for_comparison=True):
         if it is p.pin:
             continue
@@ -221,7 +300,7 @@ def encode(game: "Game", *, form_ratio: float = 0.0) -> np.ndarray:
         put(f"colour:{c}", 1.0)
     frozen = [f for f in list(p.frozen_stickers) + list(p.frozen_stamps) if f is not None]
     put("frozen_n", len(frozen))
-    put("log_piggy_bank", _lg(p.piggy_bank))
+    put("log_piggy_bank", _lg(piggy_bank(p)))
     for f in frozen:
         i = idx.get(f"frozen:{f.item.game_class}")
         if i is not None:
@@ -233,6 +312,9 @@ def encode(game: "Game", *, form_ratio: float = 0.0) -> np.ndarray:
         x[idx["bucket_suited"]] += float(t.is_suited_card())
         x[idx["bucket_joker"]] += float(t.suit == C.SUIT_JOKER)
     _encode_v4(game, x, idx, stage)
+    put("n_quests", len(quests))
+    for k, val in dlc_state(p).items():
+        put(k, val)
     return x
 
 
@@ -300,8 +382,7 @@ def _encode_v4(game: "Game", x: np.ndarray, idx: dict[str, int], stage: int) -> 
         r = rows.get(it.game_class)
         if r is not None:
             acc += (it.level(0) if it.components else 1) * D[r]
-    first = idx[f"desc:{_descriptor_names()[0]}"]
-    x[first:first + len(acc)] = acc
+    x[_desc_columns()] = acc
 
 
 # Extra outcome for beating Michael on top of a run win (16): a full win is worth 1.5 plain

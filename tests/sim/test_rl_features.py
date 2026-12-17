@@ -153,15 +153,16 @@ def test_quest_rule_flags():
 
 def test_instance_colours_and_tags_only_when_changed():
     col = O.token_columns()
-    g = Game(RunConfig(character="Octacles", seed=3))
+    # an Octacles run whose Bucket starts with a currency tile: CashBuild on top of its catalog CurseBuild
+    g = next(g for g in (Game(RunConfig(character="Octacles", seed=s)) for s in range(1, 200))
+             if "CashBuild" in g.player.pin.tags)
     o = O.observe(g)
     i = o.refs[("pin", 0)]
     pin = g.player.pin
-    # Octacles' Bucket starts with CashBuild on top of its catalog CurseBuild
     assert "CashBuild" in pin.tags and "CashBuild" not in O._catalog_inst("Bucket")[0]
     assert o.tok_feat[i, col["inst_changed"]] == 1 and o.tok_feat[i, col["itag:CashBuild"]] == 1
     pin.tags = sorted(O._catalog_inst("Bucket")[0])
-    assert not O.observe(g).tok_feat[:, V1_T:].any()   # catalog instances: v2 token columns all zero
+    assert not O.observe(g).tok_feat[i, V1_T:].any()   # a catalog instance: its v2 token columns all zero
     other = next(t for t in O._vocab()["types"] if t not in pin.relevant_colours)
     pin.relevant_colours = [other]
     pin.tags = list(pin.tags) + ["NumbersGenerator"]

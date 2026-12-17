@@ -617,7 +617,8 @@ class DlcSearch:
 
         def proxy(path) -> float:
             try:
-                return float(key(P.to_int(plan.score(list(path), "").score)))
+                # score only: native when it covers the plan (same value and type as plan.score)
+                return float(key(P.to_int(plan.score_fast_value(path, "")[0])))
             except Exception:  # pragma: no cover - a bad partial path never blocks the beam
                 return float("-inf")
 

@@ -30,8 +30,8 @@ def _wiki_classes() -> set[str]:
     }
 
 
-def test_twenty_six_challenge_run_subclasses() -> None:
-    assert len(_taxonomy_classes()) == 26
+def test_thirty_one_challenge_run_subclasses() -> None:
+    assert len(_taxonomy_classes()) == 31
 
 
 def test_wiki_catalog_matches_taxonomy() -> None:

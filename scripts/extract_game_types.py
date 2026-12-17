@@ -115,6 +115,19 @@ def main() -> int:
             row.get("blacklisted_from_shop_recommendations", False)
         )
 
+    # Constructors that need Unity fail above; run_catalog.json has them from the decompile.
+    catalog = ROOT / "data" / "game" / "run_catalog.json"
+    if catalog.is_file():
+        items = {r["type"]: r for r in json.loads(catalog.read_text(encoding="utf-8"))["items"]}
+        for row in rows:
+            src = items.get(row["name"])
+            if src is None or src.get("source") != "decompile":
+                continue
+            for key in ("tags", "dependency_tags", "shop_advice_additional_tags", "function_tags"):
+                row[key] = list(src.get(key) or ())
+            row["shop_advice_tags"] = list(dict.fromkeys(row["tags"] + row["shop_advice_additional_tags"]))
+            row["blacklisted_from_shop_recommendations"] = bool(src.get("blacklisted_from_shop_recs"))
+
     payload = {
         "_meta": {"source": str(dll), "count": len(rows)},
         "subclasses": rows,

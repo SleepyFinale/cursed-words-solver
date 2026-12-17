@@ -78,7 +78,7 @@ def test_characters_resolve_by_display_name():
     assert resolve_character("Carpman") == "WetDennis"
     assert resolve_character("Rodman") == "WetDennis"
     assert resolve_character("Nat-H4") == "NathaServo"
-    assert len(character_rows()) == 11
+    assert len(character_rows()) == 22   # 11 base + 11 DLC
 
 
 def test_every_quest_constructs():

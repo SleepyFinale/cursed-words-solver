@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass, field
 from enum import IntEnum
 from functools import lru_cache
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 import numpy as np
 
@@ -19,6 +19,8 @@ BUILD_SYNERGY_TAGS = (
     "BlueBuild", "RedBuild", "VoidBuild", "ShinyBuild", "ChessBuild", "BlankBuild",
     "ColourlessBuild", "CashBuild", "RainbowBuild", "ConsumableBuild", "CurseBuild",
     "NumbersBuild", "ArrowBuild", "CardsBuild", "BigNumbersBuild", "ScatteredItemsBuild",
+    "LowerCaseBuild", "DiceBuild", "DominoBuild", "HyperCursedBuild", "WireBuild", "ZodiacMixedBuild",
+    "ZodiacSpecificBuild", "BracketsBuild", "NegativeNumbersBuild", "ForeverTileBuild",
 )
 
 NUMBER_OF_STAGES = 5
@@ -173,7 +175,7 @@ class BossDraft:
 @dataclass(eq=False)
 class HistoricWord:
     tiles: list[Tile]
-    words: list[str]
+    words: list[str]  # ``Words``: the uppercase words only (SubmittedWords.Words)
     skipped: bool
     score: int
     remainder: int
@@ -182,6 +184,13 @@ class HistoricWord:
     wobbly: list[bool] = field(default_factory=list)
     methods: list[str] = field(default_factory=list)
     values: list[int] = field(default_factory=list)
+    lower_words: list[str] = field(default_factory=list)  # SubmittedWords.LowercaseWords
+    # Tile positions in ``tiles`` per word: ``words`` first, then ``lower_words``. Empty: one word, the whole path.
+    groups: list[list[int]] = field(default_factory=list)
+
+    def all_words(self) -> list[str]:
+        """``SubmittedWords.GetAllSubmittedWords``."""
+        return self.words + self.lower_words
 
     def tile_value(self, t: Tile) -> int:
         try:
@@ -215,9 +224,11 @@ def round_to_int(x: float) -> int:
 
 
 class RunProgress:
+    """``active_challenges``: the quests of the run (``challenge``: None, one quest or several)."""
+
     def __init__(self, ascension: int = 0, challenge: Any = None) -> None:
         self.ascension = int(ascension)
-        self.challenge = challenge  # ChallengeRun instance (challenges.py) or None
+        self.challenge = challenge
         self.node = Node.NONE
         self.stage = 0
         self.boss_drafts: list[BossDraft] = []
@@ -227,6 +238,24 @@ class RunProgress:
         self.cursed_bosses_defeated: list[int] = []
         self.stats = RunStatistics()
         self.saved_final_inventory: list[Item] | None = None
+        self.piggy_bank = 0  # PiggyBankMoneySaved
+        self.custom_bag_tiles: list[Tile] = []  # CustomBagTiles (forever tiles locked in)
+        # GetArchetypeExcludedItemTypes: item classes / archetype names kept out of the pools.
+        self.archetype_excluded_types: set[str] = set()
+        self.excluded_archetypes: list[str] = []
+
+    @property
+    def challenge(self) -> Any:
+        """The first quest, or None (the single-quest view of ``active_challenges``)."""
+        return self.active_challenges[0] if self.active_challenges else None
+
+    @challenge.setter
+    def challenge(self, value: Any) -> None:
+        if value is None:
+            value = ()
+        elif not isinstance(value, (list, tuple)):
+            value = (value,)
+        self.active_challenges: list[Any] = [c for c in value if c is not None]
 
     @property
     def stats_consumables_used(self) -> int:
@@ -237,7 +266,7 @@ class RunProgress:
         self.stats.consumables_used_count = v
 
     def challenge_is(self, name: str) -> bool:
-        return self.challenge is not None and self.challenge.game_class == name
+        return any(c.game_class == name for c in self.active_challenges)
 
     def asc(self, level: int) -> bool:
         return self.ascension >= level
@@ -277,12 +306,11 @@ class RunProgress:
         ramp = _f32(np.power(progress, _f32(1.2)))
         asc = _f32(1.0) + _f32(self.ascension) * _f32(0.4) * ramp
         mask = _f32(1.0)
-        masks = player.unpacked_of("DivingMask")
-        if masks:
-            pct = sum(m.var(0) for m in masks)
-            mask = _f32((100 - pct) / _f32(100.0))
-        if mask <= 0:
-            return 1
+        for it in player.all_items_unpacked_shallow():
+            if it.game_class == "DivingMask":
+                mask *= _f32(_f32(100 - it.var(0)) / _f32(100.0))
+            elif it.game_class == "BoonOfTheWhale":
+                mask *= _f32(2.0)
         mult = {Node.ENCOUNTER_FIRST: _f32(1.0), Node.ENCOUNTER_SECOND: _f32(1.4), Node.BOSS: _f32(2.0)}[node]
         if node == Node.ENCOUNTER_FIRST:
             return round_to_int(_f32(base) * mask * asc)
@@ -317,9 +345,7 @@ class RunProgress:
                     remaining = [c for c in remaining if c != cls]
         for floor in range(start_floor, NUMBER_OF_STAGES):
             draft = BossDraft()
-            banned = set()
-            if self.challenge is not None:
-                banned = set(self.challenge.banned_bosses.get(floor, ()))
+            banned = {b for c in self.active_challenges for b in c.banned_bosses.get(floor, ())}
             cands = [BossModifier(b) for b in remaining if b not in banned]
             cands = [b for b in cands if floor not in b.banned_floors and not b.is_secret]
             first = cands.pop(rng.range(0, len(cands)))
@@ -328,11 +354,15 @@ class RunProgress:
                 remaining = [b for b in remaining if b != first.game_class]
             if self.challenge_is("ColourSwap") and first.game_class == "ExtraVoids":
                 _randomise_extra_voids(first, rng)
+            if self.challenge_is("DLCBeansUnlock") and first.game_class == "ExtraVoids":
+                first.fields["TileTypeToScatter"] = C.GLITCH
             second = cands[rng.range(0, len(cands))]
             draft.options.append(second)
             remaining = [b for b in remaining if b != second.game_class]
             if self.challenge_is("ColourSwap") and second.game_class == "ExtraVoids":
                 _randomise_extra_voids(second, rng)
+            if self.challenge_is("DLCBeansUnlock") and second.game_class == "ExtraVoids":
+                second.fields["TileTypeToScatter"] = C.GLITCH
             if self.asc(Ascension.CURSED_BOSSES):
                 draft.options[rng.range(0, 2)].make_cursed()
             elif start_floor == 0:
@@ -355,7 +385,7 @@ class RunProgress:
 
     def check_secret_bosses(self, rng: Rng, player: "Player", unlocked_characters: set[str]) -> None:
         """``CheckSecretBossesConditions`` (run at BossReward → next stage, stages 2–4)."""
-        if self.challenge is not None or self.stats.has_seen_secret_boss:
+        if self.active_challenges or self.stats.has_seen_secret_boss:
             return
         for boss in SECRET_BOSSES:
             if SECRET_BOSS_CHARACTER[boss] in unlocked_characters:
@@ -447,14 +477,22 @@ class Player:
         self.consumables: list[Tile | None] = [None] * 10
         self.pin: Item | None = make_item(row["pin"]) if row.get("pin") else None
         self.money = 0
+        self.colour_cash: list[str] = []  # ColourCash: Beans 2's wallet (tile types, in order)
         self.frozen_stickers: list[Any] = [None] * 4
         self.frozen_stamps: list[Any] = [None] * 2
         self.active_bosses: list[BossModifier] = []
         self.bosses_faced: list[str] = []
         self.has_faced_uncursed_boss = False
-        self.piggy_bank = 0
         # Shop-side OnAcquire effects (FallingLeaf, FortuneCookie, Snail, Volcano).
         self._shop_listener: Callable[[str], bool] | None = None
+
+    @property
+    def piggy_bank(self) -> int:
+        return self.run.piggy_bank
+
+    @piggy_bank.setter
+    def piggy_bank(self, value: int) -> None:
+        self.run.piggy_bank = value
 
     # -- character setup ------------------------------------------------------------
 
@@ -518,6 +556,9 @@ class Player:
             out.extend(snap.nested_items())
         for fr in [i for i in base if i.game_class == "Frankenstein"]:
             out.extend(fr.nested_items())
+        cube = next((i for i in base if i.game_class == "IceCube"), None)
+        if cube is not None:
+            out.extend(cube.nested_items())
         return out
 
     def unpacked_of(self, game_class: str, for_comparison: bool = False) -> list[Item]:
@@ -541,8 +582,12 @@ class Player:
     def has(self, game_class: str) -> bool:
         return bool(self.unpacked_of(game_class))
 
-    def max_upgrade_count(self, item: Item) -> int:
-        """``GameStatics.GetMaxUpgradeCount``."""
+    def max_upgrade_count(self, item: Item, is_hippo_button: bool = False) -> int:
+        """``GameStatics.GetMaxUpgradeCount`` (Human Boy 2's Department Store: no upgrades)."""
+        if is_hippo_button:
+            return 99_999_999
+        if self.pin is not None and self.pin.game_class == "DepartmentStore":
+            return 0
         if item.game_class == "HungryHippo":
             return 99_999_999
         n = 2
@@ -567,6 +612,10 @@ class Player:
 
     def consumable_capacity(self) -> int:
         return 10 if self.unpacked_of("Stadium") else 5
+
+    def empty_tile_slots(self) -> int:
+        """``GetEmptyTileSlots``."""
+        return max(self.consumable_capacity() - len(self.tiles()), 0)
 
     def has_generator(self) -> bool:
         return any(t in GENERATOR_TAGS for i in self.all_items() for t in i.tags)
@@ -686,13 +735,59 @@ class Player:
         return rack_count(self.consumables) > before
 
     def change_money(self, change: int) -> None:
-        """``Player.ChangeMoney``."""
+        """``Player.ChangeMoney`` (does nothing in colour-cash mode)."""
+        if self.colour_cash_mode:
+            return
         self.money = max(0, self.money + int(change))
         if change > 0:
             self.run.stats.total_cash_earned += change
         if change < 0:
             for purse in self.unpacked_of("CoinPurse"):
                 purse.fields["Count"] = int(purse.fields.get("Count", 0)) + 1
+
+    # -- colour cash (Prismatic Crystal) -------------------------------------------------
+
+    @property
+    def colour_cash_mode(self) -> bool:
+        return self.pin is not None and self.pin.game_class == "PrismaticCrystal"
+
+    def add_colour_cash(self, types: Iterable[str]) -> None:
+        """``AddToColourCash``: only the first ``cap`` colours are looked at; a full wallet
+        takes no more."""
+        colours = [t for t in types if t != C.NORMAL]
+        cap = self.pin.var(1) if self.pin is not None else 0
+        for c in colours[:max(cap, 0)]:
+            if len(self.colour_cash) >= cap:
+                break
+            self.colour_cash.append(c)
+
+    def subtract_colour_cash(self, types: Iterable[str]) -> list[str]:
+        """``SubtractFromColourCash``: a Normal cost takes the newest colour. Returns what was
+        taken."""
+        taken = []
+        for c in types:
+            if c in self.colour_cash:
+                self.colour_cash.remove(c)
+                taken.append(c)
+            elif c == C.NORMAL and self.colour_cash:
+                taken.append(self.colour_cash.pop())
+        return taken
+
+    def can_afford_colours(self, price: Iterable[str]) -> bool:
+        """``CanAffordColourCashPurchase`` (costs are paid in order, so a Normal cost may take
+        a colour that a later cost needs)."""
+        price = list(price)
+        wallet = list(self.colour_cash)
+        if len(price) > len(wallet):
+            return False
+        for c in price:
+            if c in wallet:
+                wallet.remove(c)
+            elif c == C.NORMAL:
+                wallet.pop()
+            else:
+                return False
+        return True
 
     def refresh_favourite_sticker(self) -> None:
         """Human Boy Left Hand: the sticker left of it gets ``LeftHandUpgrade``."""

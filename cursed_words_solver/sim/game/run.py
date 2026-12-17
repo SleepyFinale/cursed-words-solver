@@ -17,10 +17,22 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from cursed_words_solver.sim.game.challenges import ChallengeRun, make_challenge
+from cursed_words_solver.sim.game import archetypes
+from cursed_words_solver.sim.game import core as C
+from cursed_words_solver.sim.game.challenges import (
+    active_challenges,
+    check_combination,
+    forced_character,
+    make_challenge,
+    quest_class,
+    set_active_challenges,
+    starting_items,
+    starting_tiles,
+)
 from cursed_words_solver.sim.game.core import KeyedRng, Rng, Tile
 from cursed_words_solver.sim.game.encounter import Encounter, SubmitResult
 from cursed_words_solver.sim.game.items import Item, make_item
@@ -30,14 +42,44 @@ from cursed_words_solver.sim.game.player import (
     SHOP_NODES,
     Node,
     Player,
+    character_rows,
     resolve_character,
 )
 from cursed_words_solver.sim.game.shop import Shop, can_sell, sell_item
 
-DEFAULT_UNLOCKED = frozenset({
+class _DefaultUnlocked(frozenset):
+    """Pickled by name: clones share the constant, so its iteration order never changes."""
+
+    __slots__ = ()
+
+    def __reduce__(self):
+        return "DEFAULT_UNLOCKED"
+
+
+DEFAULT_UNLOCKED = _DefaultUnlocked({
     "WetDennis", "NinaNix", "HayleyBayles", "SamGambit", "BonesTheDog", "Octacles",
     "NathaServo", "PrismaticBean", "SandySaguaro", "SockHead", "Spike",
+    # DLC
+    "BonesTheDog2", "Octacles2", "NinaNix2", "SamGambit2", "HayleyBayles2", "WetDennis2",
+    "NathaServo2", "SandySaguaro2", "Spike2", "SockHead2", "PrismaticBean2",
 })
+
+
+@lru_cache(maxsize=1)
+def _character_aliases() -> dict[str, str]:
+    """Display names and nicknames of ``run_catalog.json`` -> game class. Markup in the DLC
+    names (dice and zodiac glyphs, colour tags) makes the raw ``name`` unusable."""
+    out: dict[str, str] = {}
+    for cls, row in character_rows().items():
+        for n in (cls, row.get("display_name") or "", *(row.get("aliases") or ())):
+            out["".join(ch for ch in n.lower() if ch.isalnum())] = cls
+    return out
+
+
+def character_class(key: str) -> str:
+    """Game class of a character from its class, display name ("Rodman 2"), nickname or pin."""
+    cls = _character_aliases().get("".join(ch for ch in key.lower() if ch.isalnum()))
+    return cls or resolve_character(key)
 
 
 @dataclass
@@ -61,6 +103,22 @@ class RunConfig:
     # same position (common random numbers past their first different action). Off = the game's
     # own single stream, bit-identical to before.
     keyed_rng: bool = False
+    # Build-a-Quest: several quests at once, in selection order (``challenge`` alone may also
+    # name several, joined with "+"). ``chaotic`` is the menu switch that lifts most exclusions.
+    challenges: tuple[str, ...] = ()
+    chaotic: bool = False
+    # ``GameStatics.IsExcludingArchetypes``: a run meets 7 of the 12 archetypes (game default).
+    exclude_archetypes: bool = True
+    # The game's "disable DLC content" setting, as on a save without the DLC: base items, base
+    # unlocks (5 archetypes, so none excluded), no DLC characters or quests.
+    dlc_disabled: bool = False
+    # Bulk unlocks of the save, in unlock order (None = all of them).
+    bulk_unlocks: tuple[str, ...] | None = None
+
+    def quests(self) -> tuple[str, ...]:
+        """Game classes of the run's quests."""
+        names = self.challenges or tuple(q for q in (self.challenge or "").split("+") if q.strip())
+        return tuple(quest_class(q.strip()) for q in names)
 
 
 @dataclass
@@ -105,10 +163,16 @@ class Game:
         self.config = config or RunConfig(**kw)
         cfg = self.config
         self.rng = KeyedRng(f"run|{cfg.seed}") if cfg.keyed_rng else Rng(cfg.seed)
-        challenge: ChallengeRun | None = make_challenge(cfg.challenge)
-        character = challenge.character if challenge is not None and challenge.character else cfg.character
-        ascension = 0 if challenge is not None else int(cfg.ascension)
-        self.player = Player(resolve_character(character), ascension, challenge)
+        names = cfg.quests()
+        check_combination(names, chaotic=cfg.chaotic, dlc_disabled=cfg.dlc_disabled)
+        quests = [make_challenge(q) for q in names]
+        character = character_class(forced_character(quests) or cfg.character)
+        if cfg.dlc_disabled and character_rows()[character].get("is_dlc"):
+            raise ValueError(f"{character} needs the DLC")
+        ascension = 0 if quests else int(cfg.ascension)
+        self.player = Player(character, ascension, quests[0] if quests else None)
+        self.player.run.dlc_disabled = cfg.dlc_disabled
+        set_active_challenges(self.player.run, quests)
         self.words = _Words(cfg.wordlist)
         self.events: list[Event] = []
         self.encounter: Encounter | None = None
@@ -120,34 +184,49 @@ class Game:
     # -- setup ------------------------------------------------------------------
 
     def _init_run(self) -> None:
-        """``GameStatics.InitialisePlayerForNewRun`` + ``GoToNextNodeAndGetSceneName``."""
+        """``GameStatics.InitialisePlayerForNewRun`` (a quest with its own character:
+        ``EncounterController.Start``, same order) + ``GoToNextNodeAndGetSceneName``."""
         p, rng, run = self.player, self.rng, self.player.run
+        quests = active_challenges(run)
+        quest_names = {c.game_class for c in quests}
         # marks: no-ops on the game's own Rng; a keyed run (``RunConfig.keyed_rng``) pre-rolls
         # the starting items, every floor's boss draft (sub-key ("boss_drafts", 0); determinize
         # re-rolls under its own search key) and the challenge / crown setup from their own sub-keys
         rng.mark("run_setup", "items")
         p.set_character_items(rng)
+        if "ColourSwap" in quest_names and p.pin is not None:
+            # EncounterController.Start: a new pin, so the player holds no copy to take from
+            pin, p.pin = p.pin, None
+            pin.randomise_relevant_colours(p, rng)
+            p.pin = pin
+            run.available_colours = [C.RED, C.BLUE, C.VOID, C.SHINY, C.PURPLE, C.GOLD, C.WHITE, C.GREEN,
+                                     C.CACTUS, C.PINK]
         rng.mark("boss_drafts", 0)
         run.generate_boss_drafts(rng, p)
+        rng.mark("run_setup", "archetypes")
+        archetypes.choose(run, p.character, rng, exclude=self.config.exclude_archetypes,
+                          unlocks=self.config.bulk_unlocks)
         rng.mark("run_setup", "challenge")
-        ch = run.challenge
-        if ch is not None:
-            for t in ch.starting_tiles():
-                p.add_tile(t)
-            for i, cls in enumerate(ch.starting_items):
-                it = make_item(cls)
-                it.selling_prevented = cls != "NestEgg"
-                p.add_item(it, rng)
-                if i < len(ch.item_upgrades):
-                    for _ in range(ch.item_upgrades[i]):
-                        it.upgrade(0, rng=rng, player=p)
-                        it.times_upgraded += 1
+        for t in starting_tiles(quests, rng):   # Player.PopulateInventoryFromChallenge
+            p.add_tile(t)
+        items, upgrades = starting_items(quests)
+        for i, cls in enumerate(items):
+            it = make_item(cls)
+            it.selling_prevented = cls != "NestEgg"
+            p.add_item(it, rng)
+            for _ in range(upgrades[i] if i < len(upgrades) else 0):
+                it.upgrade(0, rng=rng, player=p)
+                it.times_upgraded += 1
         if run.asc(4):
             for _ in range(2):
                 p.add_item(make_item("StampPadlock"), rng)
         if run.asc(6):
             for _ in range(2):
                 p.add_item(make_item("StickerPadlock"), rng)
+        if "DLCBeansUnlock" in quest_names and p.pin is not None:
+            # EncounterController.Start at the first encounter: GlitchRelevantColours on the pin
+            # (it has two components, so a held copy never matters); no RNG
+            p.pin.relevant_colours = [C.GLITCH] * len(p.pin.relevant_colours)
         self._advance()
 
     def random_word(self, length: int) -> str | None:
@@ -319,6 +398,8 @@ class Game:
                 pin.upgrade(0, rng=self.rng, player=p)
             else:
                 pin.upgrade(1, rng=self.rng, player=p)
+            if choice != "left" and pin.game_class == "DepartmentStore":
+                p.change_money(int(pin.var(1)))
             if choice in ("left", "both"):
                 left = next((s for s in p.stickers if s is not None and s.game_class == "LeftHumanHand"), None)
                 if left is not None:

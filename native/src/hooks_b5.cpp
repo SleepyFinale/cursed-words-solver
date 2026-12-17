@@ -89,15 +89,26 @@ void dartboard(const ItemRec&, ItemState& s, Call& c) {
     if (has_state(s, ST_target_number) && !total.inf && total.v == s.s[ST_target_number]) wb_add(c, var(s));
 }
 // items.py:482
+// `ctx.stickers[k].cls == "Frankenstein" and inst in ctx.stickers[k].nested`: the record's
+// extras list the slot Frankenstein records whose nested items contain it (`in`: identity or
+// dataclass ==, computed in Python by native._frankenstein_extras; static within a call, since
+// only an equal-slug part can be ==, and Arrivals / Departures are not stateful).
+inline bool in_frankenstein_at(const ItemRec& r, const Call& c, size_t k) {
+    const std::vector<int32_t>& st = c.O->stickers;
+    if (st.size() <= k || st[k] < 0) return false;
+    const int64_t* x = c.P->extra(r);
+    for (int32_t j = 0; j < r.extra_len; ++j)
+        if (x[j] == st[k]) return true;
+    return false;
+}
 void arrivals(const ItemRec& r, ItemState& s, Call& c) {
     if (c.n == 0) return;
-    if (sticker_slot(c, self_rec(c, r)) == 0) wb_mult(c, var(s));
-    // the Frankenstein branch: containers never compile
+    if (sticker_slot(c, self_rec(c, r)) == 0 || in_frankenstein_at(r, c, 0)) wb_mult(c, var(s));
 }
 // items.py:492
 void departures(const ItemRec& r, ItemState& s, Call& c) {
     if (c.n == 0) return;
-    if (sticker_slot(c, self_rec(c, r)) == 4) wb_add(c, var(s));
+    if (sticker_slot(c, self_rec(c, r)) == 4 || in_frankenstein_at(r, c, 4)) wb_add(c, var(s));
 }
 // items.py:525
 void base_camp(const ItemRec& r, ItemState& s, Call& c) {

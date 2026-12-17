@@ -13,8 +13,8 @@ Stages (each skipped when its output is complete; each stage is itself resumable
 4. ``ppo``      — self-improvement, forever (or ``--ppo-updates``); champion in rl/ppo1/champion.pt,
                   with the rl.exit look-ahead collector beside it (``--exit-workers``)
 
-Gate = ``evaluate.gate_jobs(--gate-per, --gate-per-quest)``: 4 x 11 characters x 8 crowns + 2 x 26
-quests = 404 runs (the old 202-run gate, per 2 / 1, is its prefix, so cached rows are reused).
+Gate = ``evaluate.gate_jobs(--gate-per, --gate-per-quest)``: 4 x 22 characters x 8 crowns + 2 x 31
+quests = 766 runs (a smaller gate, per 2 / 1, is its prefix, so its cached rows are reused).
 
 Stages run as child processes; output goes to ``rl/pipeline.log`` and each stage's dir.
 
@@ -46,12 +46,12 @@ forwarded to / cleared in ppo3 and exit2 only). Stages (``--dry-run`` prints the
                the ppo2 champion's gate rows (``evaluate.champion_eval_path(ppo2)``, e.g.
                eval/champion_u425.jsonl) -> ppo3/eval/champion_u0.jsonl, the name a fresh rl.ppo looks
                up (it starts at champion_update 0 and ``run_arm`` plays only rows missing by
-               ``cache_key``), so the first gate does not replay the 548 champion games; copied only when
+               ``cache_key``), so the first gate does not replay the 1030 champion games; copied only when
                the frozen policy's update stamp equals that champion's update. Gate eval is greedy with
                no search, but the policy's after-state features play determinized clones
                (``actions._after``), so the 2026-11-20 keyed futures (``core.KeyedRng``) replay a few rows
                differently (1 of 162 sampled: same result, other step count); ``--v3-replay-champion``
-               re-plays the champion with the current code instead (548 runs, ~20 min). Also
+               re-plays the champion with the current code instead (1030 runs). Also
                ppo2/eval/ppo1_champion.jsonl (the gate's vs_ppo1_all rows) and ppo3/v3_inherit.json
                (ppo2's annealed KL-anchor and adapted entropy coefficients at the fork, ``v3_inherit``).
 2. ``ppo3``  — ``v2_ppo_args`` for dir ppo3 (crowns, quests, targets mix / pivot from ppo2's
@@ -731,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="ppo3 starting rl.ppo --ent-coef; default: ppo2's adapted coefficient at the fork")
     ap.add_argument("--v3-replay-champion", action="store_true",
                     help="ppo3: do not copy ppo2's champion gate rows; rl.ppo re-plays the starting champion "
-                         "(548 runs) with the current code (the copied rows predate the keyed futures)")
+                         "(1030 runs) with the current code (the copied rows predate the keyed futures)")
     ap.add_argument("--v3-arrange", action="store_true",
                     help="ppo3 + exit2 (+ exit3): auto-arrange positional items (rl.ppo / rl.exit --arrange); "
                          "gate rows are keyed with arrange, so the champion is re-played once; default: off "

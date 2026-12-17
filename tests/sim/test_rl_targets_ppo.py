@@ -97,7 +97,7 @@ def test_eval_jobs_targets_pairing():
 
 def test_themed_gate_jobs_pair_with_gate():
     th = E.themed_gate_jobs()
-    assert len(th) == 8 * sum(len(v) for v in TG.THEMES.values()) == 144
+    assert len(th) == 8 * sum(len(v) for v in TG.THEMES.values()) == 264
     assert all(j["target"] and j["quest"] is None for j in th)
     gate = {E.key(j)[:4] for j in E.gate_jobs()}
     assert all(E.key(j)[:4] in gate for j in th)          # each themed run has a FREE twin in the gate

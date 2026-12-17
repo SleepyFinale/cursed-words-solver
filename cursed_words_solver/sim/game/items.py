@@ -7,6 +7,10 @@ Scoring (``ApplyTileBonus`` / ``ApplyWordBonus``) stays in the engine
 ``RandomiseRelevantColours`` and ``GetCost``. Item counters live in ``fields``
 under the game's field names, which is what melmod's ``game_state`` exports and the
 engine reads (``engine.calc._ITEM_STATE_FIELDS``).
+
+Base class and pre-DLC classes live here; the DLC classes are in ``items_dlc_a`` (Dice,
+Dominoes, Wires, Brackets, Lowercase) and ``items_dlc_b`` (the rest and the pins), which
+register themselves at the end of this module. Ground truth: ``_decompiled/dlc`` (v5.17).
 """
 
 from __future__ import annotations
@@ -14,14 +18,18 @@ from __future__ import annotations
 import copy
 import json
 from functools import lru_cache
+from importlib import import_module
+from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any, Callable
 
-from cursed_words_solver.engine.item_data import CLASS_TO_SLUG, POOLS
+from cursed_words_solver.engine.item_data import CLASS_TO_SLUG
 from cursed_words_solver.paths import data_path
 from cursed_words_solver.sim.game import core as C
+from cursed_words_solver.sim.game import glyphs
 from cursed_words_solver.sim.game.core import Rng, Tile, randomly_curse_tile
 from cursed_words_solver.sim.game.grid_util import (
     GenCtx,
+    adjacent_tiles,
     contains_2x2,
     knight_targets,
     remove_tile_from_array,
@@ -58,12 +66,16 @@ def slug_for(game_class: str) -> str:
 # ---------------------------------------------------------------------------- base
 
 
-# Items whose ``GetDescription`` literal text contains "red" in any case (decompile scan).
+# Items whose ``GetDescription`` literal text contains "red" in any case, "coloured",
+# "scattered" and "powered" included (decompile scan, v5.17).
 _RED_IN_DESCRIPTION = frozenset({
-    "Abacus", "ArtistsPalette", "Champagne", "ChessBoard", "FerrisWheel", "FlashyFountainPen", "Magnet",
-    "Maracas", "NorthernCardinal", "Parrot", "RainbowSprinkles", "Saxophone", "SmartShirt", "Sushi",
-    "TrafficLights",
+    "Abacus", "ArtistsPalette", "Bouquet", "Chameleon", "Champagne", "ChessBoard", "Clown", "Coral", "DeadBattery",
+    "Electrician", "FerrisWheel", "Flashlight", "FrostBite", "LightBulb", "Magnet", "Mammoth", "Maracas",
+    "NorthernCardinal", "Parrot", "Rainbow", "RainbowSprinkles", "Rocket", "Saw", "Saxophone", "SmartShirt",
+    "Sushi", "TrafficLights", "Zap",
 })
+# Items with ``RelevantColours`` their description does not name.
+_COLOURS_NOT_DESCRIBED = frozenset({"Koala", "PrismaticCrystal", "WorkOfArt"})
 
 
 class Item:
@@ -94,10 +106,18 @@ class Item:
         self.is_animal = bool(row.get("is_animal"))
         self.selling_prevented = bool(row.get("selling_prevented"))
         self.costs_money_to_sell = cls in ("StickerPadlock", "StampPadlock")
+        # Colours a sale costs in colour-cash mode (padlocks); ``normal`` = any colour.
+        self.sell_colour_cost: list[str] = [C.TYPE_FROM_GAME.get(c, c.lower()) for c in row.get("sell_colour_cost") or ()]
+        self.archetype_tags: tuple[str, ...] = tuple(row.get("archetype_exclusion_tags") or ())
+        self.ban_in_colour_cash = bool(row.get("ban_in_colour_cash_mode"))
+        self.people_count = int(row.get("people_count") or 0)
         self.times_upgraded = 0
         self.discount = 0
         self.is_foil = False
         self.money_invested: list[int] = []
+        self.colours_invested: list[str] = []  # ColoursInvested: what it cost in colour-cash mode
+        self.purchased_this_shop = False  # IsPurchaseFromCurrentShop
+        self.containing_ice_cube: Item | None = None  # set on the sticker frozen in an Ice Cube
         self.fields: dict[str, Any] = {}
         self.is_hb_favourite_sticker = False
         self.is_underhand_target = False
@@ -155,31 +175,60 @@ class Item:
 
     def sell_value(self, player: "Player") -> int:
         """``Item.GetSellValue`` (Nest Egg overrides)."""
-        if player.unpacked_of("Receipt") and self.game_class != "Receipt":
+        if self.game_class != "Receipt" and not self.purchased_this_shop and player.unpacked_of("Receipt"):
             return max(0, sum(self.money_invested))
         total = 0
         for j, paid in enumerate(self.money_invested):
             total += paid // 2 if j == 0 else paid // 4
         return max(0, total)
 
-    def mentions_red(self) -> bool:
-        """``GetDescription().Contains("red")`` (any case, so "coloured" and "Scattered" count):
-        the classes whose fixed description text has it, else tags / colours for the
-        descriptions that name a tile colour."""
-        return (self.game_class in _RED_IN_DESCRIPTION or "RedBuild" in self.tags
-                or C.RED in self.relevant_colours)
+    def invest_colours(self, colours: list[str]) -> None:
+        """``InvestColourCashInItem``."""
+        self.colours_invested.extend(colours)
+
+    def colour_cash_sell_value(self) -> list[str]:
+        """``GetColourCashSellValue``: the first half of the colours paid for it."""
+        return self.colours_invested[: len(self.colours_invested) // 2]
+
+    def mentions_red(self, player: "Player | None" = None) -> bool:
+        """``GetDescription().Contains("red")``, any case: the fixed text, or RED among the
+        colours it names."""
+        cls = self.game_class
+        if cls in _RED_IN_DESCRIPTION or (C.RED in self.relevant_colours and cls not in _COLOURS_NOT_DESCRIBED):
+            return True
+        if cls == "Zoologist":  # "... to change the scattered sign", until one is held
+            return player is None or not (
+                any(i.game_class == cls for i in player.stickers_list(for_comparison=True))
+                or self in player.unpacked_of(cls)
+            )
+        if cls == "FlashyFountainPen":
+            return bool(self.fields.get("RedsFound"))
+        if cls == "MichaelsBook":
+            return "red" in str(self.fields.get("CurrentWord") or "").lower()
+        if cls == "RandomAccessMemory":  # lists the names of its items
+            return any("red" in n.name.lower() for n in self.nested_items())
+        return any(n.mentions_red(player) for n in self.nested_items())
 
     def get_cost(self, player: "Player") -> int:
-        """``Item.GetCost``."""
-        price = max(self.base_cost - self.discount, 0)
-        red = self.mentions_red()
+        """``Item.GetCost``. With Bargain Hunter every item costs the quest's rising price; an
+        offered sticker above level 1 costs half its price more per level."""
+        price = self.base_cost
+        quest = _active_quest(player, "DLCMegUnlock")
+        if quest is not None:
+            price = int(getattr(quest, "purchase_price", 0))
+        if self.components:
+            price += (self.level(0) - 1) * ((price + 1) // 2)
+        price = max(price - self.discount, 0)
         for it in player.all_items_unpacked_shallow():
             if it.game_class == "Avocado":
                 price *= 2
-            if it.game_class == "NorthernCardinal" and red:
-                price = max(0, price - 4)
-            if it.game_class == "BlessingOfTheShopkeeper":
+            elif it.game_class == "NorthernCardinal":
+                if self.mentions_red(player):
+                    price = max(0, price - 4)
+            elif it.game_class == "BlessingOfTheShopkeeper":
                 price = 10
+            elif it.game_class == "BoonOfTheWhale":
+                price //= 2
         return max(0, price)
 
     # -- hooks (overridden per class) ----------------------------------------------
@@ -196,11 +245,34 @@ class Item:
     def on_acquire(self, player: "Player", rng: Rng) -> None:
         """``OnAcquire`` (shop-side effects routed through ``player.shop_hook``)."""
 
+    def make_reroll_check(self, player: "Player", rng: Rng) -> None:
+        """``MakeRerollCheck``: a frozen offer when the shop restocks (Man In The Moon, ...) or a
+        held item when the grid is rerolled (Yoyo)."""
+
+    def sell_check(self, player: "Player", rng: Rng) -> None:
+        """``Elevator.SellCheck``."""
+
+    def _take_held_colours(self, player: "Player") -> bool:
+        """A copy of a held item always shows the held one's colours. (An item that only an
+        inert Playing Favourites slot holds does not count.)"""
+        if not player.unpacked_of(self.game_class):
+            return False
+        self.relevant_colours = list(player.unpacked_of(self.game_class, for_comparison=True)[0].relevant_colours)
+        return True
+
+    def bleach_relevant_colours(self, player: "Player") -> None:
+        """``Item.BleachRelevantColours`` (Salt Shaker)."""
+        if not self._take_held_colours(player):
+            self.relevant_colours = [C.NORMAL] * len(self.relevant_colours)
+
+    def glitch_relevant_colours(self, player: "Player") -> None:
+        """``Item.GlitchRelevantColours`` (Oops All Glitch!); only stickers look at a held copy."""
+        if not (self.is_sticker and self._take_held_colours(player)):
+            self.relevant_colours = [C.GLITCH] * len(self.relevant_colours)
+
     def randomise_relevant_colours(self, player: "Player", rng: Rng) -> None:
         """``Item.RandomiseRelevantColours`` (Colour Swap / Can of Beans)."""
-        held = [i for i in player.unpacked_of(self.game_class, for_comparison=True)]
-        if held:
-            self.relevant_colours = list(held[0].relevant_colours)
+        if self._take_held_colours(player):
             return
         n = len(self.relevant_colours)
         pool = [C.RED, C.BLUE, C.SHINY, C.VOID, C.CACTUS, C.PINK, C.GOLD, C.GREEN, C.PURPLE, C.WHITE]
@@ -212,6 +284,7 @@ class Item:
         return []
 
     def nested_items(self) -> list["Item"]:
+        """Items this one holds and acts as: memory, stitched, snapshot, frozen."""
         return []
 
     # -- copies / serialisation ---------------------------------------------------
@@ -225,6 +298,10 @@ class Item:
         return it
 
     def clone(self) -> "Item":
+        return copy.deepcopy(self)
+
+    def create_independent_copy(self) -> "Item":
+        """``CreateIndependentCopy`` (Ice Cube): a deep copy, counters and upgrades included."""
         return copy.deepcopy(self)
 
     def to_state(self) -> dict[str, Any]:
@@ -270,57 +347,51 @@ def item_for_slug(slug: str) -> Item:
     raise KeyError(slug)
 
 
+# ---------------------------------------------------------------------------- run queries
+
+
+def _active_quest(player: "Player", name: str) -> Any:
+    """``ActiveChallenges.Find(c => c is name)``."""
+    run = player.run
+    if run is None or not run.challenge_is(name):
+        return None
+    return next(c for c in run.active_challenges if c.game_class == name)
+
+
+def _archetype_excluded(player: "Player", archetype: str) -> bool:
+    """``CurrentRunProgress.ExcludedArchetypes.Contains``."""
+    return archetype in getattr(player.run, "excluded_archetypes", ())
+
+
+def _dlc_enabled(player: "Player") -> bool:
+    """``SaveManager.IsBulkUnlockUnlocked`` of a DLC archetype (a full profile)."""
+    return not getattr(player.run, "dlc_disabled", False)
+
+
 # ---------------------------------------------------------------------------- scattered pools
-
-_POOL_ORDER = (
-    "RedBuildItems", "BlueBuildItems", "VoidBuildItems", "ShinyBuildItems", "RainbowBuildItems",
-    "NumberBuildItems", "ChessBuildItems", "UtilityItems", "ColourlessBuildItems",
-    "GenericMultItems", "CardBuildItems", "CursedBuildItems",
-)
-_SLUG_TO_CLASS = {s: c for c, s in CLASS_TO_SLUG.items()}
-
-
-def _pool_classes(name: str) -> list[str]:
-    return [_SLUG_TO_CLASS[s] for s in POOLS.get(name, ()) if s in _SLUG_TO_CLASS]
-
-
-def rarity_weighted_item(rng: Rng, classes: list[str]) -> Item:
-    """``ScatteredItemPools.GetRarityWeightedItem`` (fully unlocked)."""
-    rows = catalog_rows()
-    common: list[str] = []
-    rare: list[str] = []
-    legendary: list[str] = []
-    for c in classes:
-        r = (rows.get(c) or {}).get("rarity", "Common")
-        bucket = common if r == "Common" else rare if r == "Rare" else legendary if r == "Legendary" else None
-        if bucket is not None and c not in bucket:
-            bucket.append(c)
-    roll = rng.range(0, 100)
-    if roll == 0 and legendary:
-        return make_item(legendary[rng.range(0, len(legendary))])
-    if roll < 10 and rare:
-        return make_item(rare[rng.range(0, len(rare))])
-    if not common:
-        return make_item("GraduationCap")
-    return make_item(common[rng.range(0, len(common))])
+#
+# ``ScatteredItemPools`` lives in ``pools`` (which imports this module, hence the late imports).
 
 
 def random_scattered_item(rng: Rng, player: "Player | None" = None) -> Item:
     """``ScatteredItemPools.GetRandomItem``."""
-    seen: list[str] = []
-    for name in _POOL_ORDER:
-        for c in _pool_classes(name):
-            seen.append(c)
-    return rarity_weighted_item(rng, seen)
+    from cursed_words_solver.sim.game import pools
+
+    return pools.random_scattered_item(rng, player)
 
 
-def random_pool_item(rng: Rng, pool: str) -> Item:
-    return rarity_weighted_item(rng, _pool_classes(pool))
+def random_pool_item(rng: Rng, pool: str, player: "Player | None" = None) -> Item:
+    """``ScatteredItemPools.GetRandom<pool>Item``."""
+    from cursed_words_solver.sim.game import pools
+
+    return pools.random_pool_item(rng, pool, player)
 
 
-def random_colour_build_item(rng: Rng, colour: str) -> Item | None:
-    name = {C.RED: "RedBuildItems", C.BLUE: "BlueBuildItems", C.VOID: "VoidBuildItems"}.get(colour)
-    return random_pool_item(rng, name) if name else None
+def random_colour_build_item(rng: Rng, colour: str, player: "Player | None" = None) -> Item | None:
+    """``ScatteredItemPools.GetRandomColourBuildItem``."""
+    from cursed_words_solver.sim.game import pools
+
+    return pools.random_colour_build_item(rng, colour, player)
 
 
 # ---------------------------------------------------------------------------- tile type rolls
@@ -358,12 +429,68 @@ def _scatter_colour(item: Item, g: GenCtx, colour: str, count: int, glyph: str =
     return out
 
 
+def _is_open_bracket(t: Tile) -> bool:
+    return t.get_glyph() == C.G_BRACKET and t.letter.startswith("(")
+
+
+def adjacent_chain(g: GenCtx, available: list[Tile], length: int) -> list[Tile]:
+    """``GetAdjacentTiles`` (Ten-pin Bowling, Tube, Screwdriver): a chain of ``length``
+    neighbouring tiles of ``available``, or the longest shorter one.
+
+    From each start tile in turn the chain grows greedily at its front by the first free
+    neighbour in a shuffled order, else at its back by the first free neighbour in grid order
+    (the game rolls a shuffle there too and ignores it); a dead end moves on to the next
+    start. A chain never has a single tile: for length 1 the game overshoots and gives up."""
+
+    def grow(start: Tile) -> list[Tile] | None:
+        chain, free = [start], {id(t) for t in available} - {id(start)}
+        while True:
+            nxt = next((t for t in shuffle(g.rng, adjacent_tiles(g.grid, chain[0].x, chain[0].y, g.player))
+                        if id(t) in free), None)
+            if nxt is not None:
+                chain.insert(0, nxt)
+            else:
+                near = adjacent_tiles(g.grid, chain[-1].x, chain[-1].y, g.player)
+                shuffle(g.rng, near)
+                nxt = next((t for t in near if id(t) in free), None)
+                if nxt is None:
+                    return None
+                chain.append(nxt)
+            free.discard(id(nxt))
+            if len(chain) == length:
+                return chain
+
+    while length > 0:
+        for start in available:
+            chain = grow(start)
+            if chain is not None:
+                return chain
+        length -= 1
+    return []
+
+
+def scatter_chain(g: GenCtx, length: int, first_choice: list[Tile] | None = None) -> list[Tile]:
+    """The tiles a chain item takes: colourless letters, else any letters, else colourless tiles,
+    else anything. ``first_choice`` narrows the first tier."""
+    tiles = shuffle(g.rng, list(g.grid.available()))
+    plain = [t for t in tiles if t.is_type(C.NORMAL) and t.get_glyph() == C.G_LETTER]
+    if first_choice is not None:
+        ids = {id(t) for t in first_choice}
+        plain = [t for t in plain if id(t) in ids]
+    return (
+        adjacent_chain(g, plain, length)
+        or adjacent_chain(g, [t for t in tiles if t.get_glyph() == C.G_LETTER], length)
+        or adjacent_chain(g, [t for t in tiles if t.is_type(C.NORMAL)], length)
+        or adjacent_chain(g, tiles, length)
+    )
+
+
 def _cursed_copy_scatter(g: GenCtx, count: int) -> None:
     """Amphora / Ghost: RandomlyCurseTile then copy onto a scatter tile."""
     for _ in range(count):
         tile = Tile()
         randomly_curse_tile(tile, g.rng, g.player, True)
-        target = tile_for_item_scatter(g, C.NORMAL, tile.get_glyph(), None, tile.is_suited_card())
+        target = tile_for_item_scatter(g, C.NORMAL, tile.get_glyph(), None, tile.is_suited_card(), _is_open_bracket(tile))
         if target is not None:
             tile.tile_type = target.tile_type
             if tile.suit == C.SUIT_NONE:
@@ -631,7 +758,7 @@ class Briefcase(Item):
         for _ in range(max(0, n)):
             t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
             if t is not None:
-                t.set_item(random_pool_item(g.rng, "GenericMultItems"))
+                t.set_item(random_pool_item(g.rng, "GenericMultItems", g.player))
 
 
 @register
@@ -655,41 +782,20 @@ class Bucket(Item):
         elif "ChessBuild" not in self.tags and t.get_glyph() == C.G_CHESS:
             self.tags.append("ChessBuild")
 
-    @staticmethod
-    def possible_tile(rng: Rng, kind: int) -> Tile:
-        t = Tile()
-        suited = rng.range(0, 10) == 0
-        if kind == 0:
-            t.set_glyph(C.G_BLANK)
-        elif kind == 1:
-            if rng.range(0, 2) == 0:
-                t.set_number(rng.range(1, 6))
-            else:
-                t.set_fraction(C.random_fraction(rng))
-        elif kind == 2:
-            t.set_chess(*C.random_chess_piece(rng))
-        elif kind == 3:
-            t.set_letter(C.random_currency(rng))
-            t.set_glyph(C.G_CURRENCY)
-        elif kind == 4:
-            if rng.range(0, 10) == 0:
-                t.set_glyph(C.G_CARD)
-                t.set_suit(C.SUIT_JOKER)
-                return t
-            suited = True
-            t.set_letter(C.LETTERS[rng.range(0, 26)])
-        if suited:
-            t.set_suit(C.random_card_suit(rng))
-        return t
-
-    def populate_next(self, rng: Rng) -> None:
-        kinds = [0, 1, 2, 3, 4]
-        a = kinds.pop(rng.range(0, len(kinds)))
-        b = kinds[rng.range(0, len(kinds))]
-        self.next_tiles = [self.possible_tile(rng, a), self.possible_tile(rng, b)]
+    def populate_next(self, rng: Rng, player: "Player") -> None:
+        """``PopulateNextTileDraft``: two random cursed tiles, each with a curse the other lacks."""
+        first = Tile()
+        randomly_curse_tile(first, rng, player, False)
+        mine = set(first.curse_types(player))
+        while True:
+            second = Tile()
+            randomly_curse_tile(second, rng, player, False)
+            other = set(second.curse_types(player))
+            if mine - other and other - mine:
+                break
+        self.next_tiles = [first, second]
 
     def upgrade(self, i=0, both=False, *, rng: Rng | None = None, player=None) -> None:
-        rng = rng or Rng(0)
         if both:
             for t in self.next_tiles:
                 if t is not None:
@@ -705,7 +811,8 @@ class Bucket(Item):
                 self.tiles_in_bucket.append(t)
                 self._tile_tags(t)
             self.fields["MostRecentUpgrade"] = i
-        self.populate_next(rng)
+        if player is not None and rng is not None:
+            self.populate_next(rng, player)
 
     def start_of_grid(self, g: GenCtx) -> None:
         for src in self.tiles_in_bucket:
@@ -715,10 +822,11 @@ class Bucket(Item):
 
     def start_of_encounter(self, player, rng) -> None:
         if not self.tiles_in_bucket:
-            t = self.possible_tile(rng, rng.range(0, 5))
+            t = Tile()
+            randomly_curse_tile(t, rng, player, False)
             self.tiles_in_bucket.append(t)
             self._tile_tags(t)
-        self.populate_next(rng)
+        self.populate_next(rng, player)
 
 
 @register
@@ -924,14 +1032,35 @@ class CoinPurse(Item):
 class CrystalBall(Item):
     game_class = "CrystalBall"
     CURSES = (C.C_BLANK, C.C_NUMBER, C.C_CHESS, C.C_CARD, C.C_WOBBLY, C.C_CURRENCY, C.C_ITEM)
+    DLC_CURSES = ("Dice", "Domino", "Bracket", "Zodiac", "Wire")
+    ARCHETYPE_CURSES = {
+        "Brackets": "Bracket", "Cards": C.C_CARD, "Chess": C.C_CHESS, "Dice": "Dice", "Dominoes": "Domino",
+        "Numbers": C.C_NUMBER, "Wires": "Wire", "Zodiac": "Zodiac",
+    }
 
     def init_fields(self) -> None:
         self.fields["ChosenCurseType"] = "None"
         self.fields["PreviousCurseType"] = "None"
+        self.fields["AvailableCurseTypes"] = list(self.CURSES)
+        self.fields["CurseTypesInitialized"] = False
+
+    def _initialise_curses(self, player: "Player") -> None:
+        """``InitializeCurseTypes``: the DLC curses, minus the run's excluded archetypes; fixed
+        from the first grid on (Mouse Trap changes nothing)."""
+        kinds = self.fields["AvailableCurseTypes"] = list(self.CURSES)
+        if _dlc_enabled(player):
+            kinds.extend(self.DLC_CURSES)
+        for archetype, curse in self.ARCHETYPE_CURSES.items():
+            if curse in kinds and _archetype_excluded(player, archetype):
+                kinds.remove(curse)
+        self.fields["CurseTypesInitialized"] = True
 
     def start_of_grid(self, g: GenCtx) -> None:
+        if not self.fields["CurseTypesInitialized"]:
+            self._initialise_curses(g.player)
+        kinds = self.fields["AvailableCurseTypes"]
         self.fields["PreviousCurseType"] = self.fields["ChosenCurseType"]
-        self.fields["ChosenCurseType"] = self.CURSES[g.rng.range(0, len(self.CURSES))]
+        self.fields["ChosenCurseType"] = kinds[g.rng.range(0, len(kinds))]
 
 
 @register
@@ -948,7 +1077,7 @@ class CursedVHS(Item):
             t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
             if t is None:
                 continue
-            t.set_item(random_pool_item(g.rng, "CursedBuildItems"))
+            t.set_item(random_pool_item(g.rng, "CursedBuildItems", g.player))
             if self.var(0) > 1 and t.item.is_sticker:
                 _upgrade_scattered(t.item, self.var(0) - 1)
 
@@ -1097,7 +1226,7 @@ class FilingCabinet(Item):
             letters = [t for t in tiles if t.get_glyph() == C.G_LETTER]
             src = letters if letters else tiles
             pick = src[g.rng.range(0, len(src))]
-            pick.set_item(random_pool_item(g.rng, "RainbowBuildItems"))
+            pick.set_item(random_pool_item(g.rng, "RainbowBuildItems", g.player))
 
 
 @register
@@ -1131,11 +1260,8 @@ class FlashyFountainPen(Item):
         for colour in self.WORDS:
             for _ in range(int(self.fields[self.FIELD[colour]])):
                 t = tile_for_item_scatter(g, colour, C.G_NONE)
-                if t is None:
-                    continue
-                if colour == C.PINK and g.player.run.challenge is not None:
-                    continue
-                t.tile_type = colour
+                if t is not None:
+                    t.tile_type = colour
 
 
 @register
@@ -1276,7 +1402,7 @@ class Ghost(Item):
         last = g.last_word()
         if last is None:
             return
-        n = sum(1 for t in last.tiles if t.is_cursed(g.player))
+        n = sum(1 for t in last.tiles if t.is_cursed(g.player, last.tiles))
         if n:
             _cursed_copy_scatter(g, self.var(0) * n)
 
@@ -1329,7 +1455,7 @@ class GoldenScales(Item):
             return
         n = 5 - len(g.player.stickers_list(for_comparison=True))
         if n > 0:
-            g.money_change += n
+            g.add_money(n)
             g.earnings[self.name] = g.earnings.get(self.name, 0) + n
 
 
@@ -1360,7 +1486,7 @@ class HauntedHouse(Item):
                 protos.append(t)
         for proto, count in ((protos[0], 2), (protos[1], 3)):
             for _ in range(count):
-                target = tile_for_item_scatter(g, C.NORMAL, proto.get_glyph(), None, True)
+                target = tile_for_item_scatter(g, C.NORMAL, proto.get_glyph(), None, True, _is_open_bracket(proto))
                 if target is not None:
                     proto.tile_type = target.tile_type
                     target.set_as_copy(proto, False)
@@ -1574,23 +1700,31 @@ class MichaelsBook(Item):
         self.fields["WordLength"] = 3
         self.fields["Count"] = 0
         self.fields["CurrentWord"] = "try"
+        self.fields["StarterWords"] = []
+        self.fields["StarterWordsInitialised"] = False
         self.words_at_level: dict[int, list[str]] = {}
-        self.starter_initialised = False
 
-    def initialise_starter_words(self, rng: Rng, random_word: Callable[[int], str | None]) -> None:
-        if self.starter_initialised:
+    def initialise_starter_words(self, random_word: Callable[[int], str | None]) -> None:
+        """``InitializeStarterWords``: 100 random three-letter words, one per level."""
+        if self.fields["StarterWordsInitialised"]:
             return
+        self.fields["StarterWordsInitialised"] = True
         starters = [w for w in (random_word(3) for _ in range(100)) if w]
-        for j, w in enumerate(starters):
-            self.words_at_level[j] = [w]
-        self.starter_initialised = True
         if starters:
-            lv = min(self.level(0), len(starters) - 1)
-            self.fields["CurrentWord"] = starters[lv]
-            self.fields["WordLength"] = len(starters[lv])
+            self.fields["StarterWords"] = starters
+            self.words_at_level = {j: [w] for j, w in enumerate(starters)}
+            self._sync()
+
+    def start_of_grid(self, g: GenCtx) -> None:
+        """The game draws the words as soon as the book's description is shown (in the shop);
+        here, before its first grid."""
+        if g.word_source is not None:
+            self.initialise_starter_words(g.word_source)
 
     def _sync(self) -> None:
         words = self.words_at_level.get(self.level(0))
+        if not words and self.level(0) < len(self.fields["StarterWords"]):  # imported from an export
+            words = [self.fields["StarterWords"][self.level(0)]]
         if words:
             self.fields["CurrentWord"] = words[-1]
             self.fields["WordLength"] = len(words[-1])
@@ -1764,7 +1898,7 @@ class PiggyBank(Item):
                 t.set_glyph(C.G_BLANK)
                 placed += 1
         if placed:
-            g.money_change -= 3
+            g.add_money(-3)
             g.earnings[self.name] = g.earnings.get(self.name, 0) - 3
 
 
@@ -1822,7 +1956,7 @@ class Printer(_ColourScatterer):
             t = tile_for_item_scatter(g, c, C.G_ITEM)
             if t is not None:
                 t.tile_type = c
-                item = random_colour_build_item(g.rng, c)
+                item = random_colour_build_item(g.rng, c, g.player)
                 if item is not None:
                     t.set_item(item)
 
@@ -1860,7 +1994,7 @@ class Radio(Item):
             if t is None:
                 continue
             t.tile_type = C.NORMAL
-            t.set_item(random_pool_item(g.rng, "ColourlessBuildItems"))
+            t.set_item(random_pool_item(g.rng, "ColourlessBuildItems", g.player))
             if self.var(0) > 1 and t.item.is_sticker:
                 _upgrade_scattered(t.item, self.var(0) - 1)
 
@@ -1877,7 +2011,7 @@ class Rainbow(Item):
         chosen = self.fields["ChosenTileTypes"]
         while len(chosen) < self.var(0):
             left = [c for c in self.relevant_colours if c not in chosen]
-            chosen.append(left[rng.range(0, len(left))])
+            chosen.append(left[rng.range(0, len(left))] if left else C.GLITCH)
 
     def upgrade(self, i=0, both=False, *, rng: Rng | None = None, player=None) -> None:
         if both:
@@ -1919,7 +2053,7 @@ class RainbowSprinkles(Item):
 class RandomAccessMemory(Item):
     game_class = "RandomAccessMemory"
     BLACKLIST = (
-        "Arrivals", "BeamMeUp", "CrystalBall", "Dartboard", "Departures", "EightBall", "HungryHippo",
+        "Arrivals", "BeamMeUp", "CremeCaramel", "CrystalBall", "Dartboard", "Departures", "EightBall", "HungryHippo",
         "LuckyDice", "MichaelsBook", "MysteryGift", "NestEgg", "Overhand", "SewingNeedle", "ShavedIce",
         "SignalReceiver", "Snapshot", "Underhand", "Unicorn",
     )
@@ -1970,6 +2104,7 @@ class RandomAccessMemory(Item):
         from cursed_words_solver.sim.game.pools import random_stamp, random_sticker
 
         black = set(self.BLACKLIST) | {i.game_class for i in self.memory}
+        black.update(getattr(player.run, "archetype_excluded_types", ()))
         picks: list[Item | None] = []
         for _ in range(2):
             if rng.range(0, 3) == 0:
@@ -2005,7 +2140,7 @@ class RetroRaider(_ColourScatterer):
         t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
         if t is None:
             return
-        item = random_colour_build_item(g.rng, self.relevant_colours[0])
+        item = random_colour_build_item(g.rng, self.relevant_colours[0], g.player)
         if item is None:
             return
         t.set_item(item)
@@ -2056,7 +2191,7 @@ class Rolodex(Item):
         for _ in range(self.var(0)):
             t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
             if t is not None:
-                t.set_item(random_pool_item(g.rng, "CardBuildItems"))
+                t.set_item(random_pool_item(g.rng, "CardBuildItems", g.player))
                 t.set_suit(suit)
 
 
@@ -2226,7 +2361,7 @@ class Stethoscope(Item):
             return
         t = nums[g.rng.range(0, len(nums))]
         n = t.number
-        t.set_item(random_pool_item(g.rng, "NumberBuildStickers"))
+        t.set_item(random_pool_item(g.rng, "NumberBuildStickers", g.player))
         for _ in range(max(0, n - 1)):
             t.item.upgrade(0)
 
@@ -2238,15 +2373,27 @@ class StickerPadlock(Item):
     def __init__(self) -> None:
         super().__init__()
         self.sell_cost = 8
+        self.sell_colour_cost = [C.NORMAL] * 3
         self.costs_money_to_sell = True
 
     def upgrade(self, i=0, both=False, **kw) -> None:
         self._base_upgrade(i)
         self.sell_cost = self.var(0)
+        self.sell_colour_cost.append(C.NORMAL)
 
     def downgrade(self, i=0) -> None:
         self._base_downgrade(i)
         self.sell_cost = self.var(0)
+        self.sell_colour_cost.pop(0)
+
+
+@register
+class StampPadlock(Item):
+    game_class = "StampPadlock"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.sell_colour_cost = [C.NORMAL] * 3
 
 
 @register
@@ -2353,11 +2500,39 @@ class Supervillain(Item):
         if C.C_ITEM not in present:
             t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
             if t is not None:
-                t.set_item(random_scattered_item(g.rng))
+                t.set_item(random_scattered_item(g.rng, g.player))
         if C.C_CURRENCY not in present:
             t = tile_for_item_scatter(g, C.NORMAL, C.G_CURRENCY)
             if t is not None:
                 t.set_currency(C.random_currency(g.rng))
+        if not _dlc_enabled(g.player):
+            return
+        # The DLC curses come along whether or not the run excludes their archetypes.
+        if C.C_DICE not in present:
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_DICE)
+            if t is not None:
+                t.set_random_dice(g.rng)
+        if C.C_DOMINO not in present:
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_DOMINO)
+            if t is not None:
+                t.set_random_domino(g.rng)
+        if C.C_WIRE not in present:
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_WIRE)
+            if t is not None:
+                t.set_wire(glyphs.random_wire(g.rng))
+        if C.C_BRACKET not in present:
+            bracket = glyphs.random_bracket(g.rng)
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_BRACKET, open_bracket=glyphs.is_open_bracket(bracket))
+            if t is not None:
+                t.set_bracket(bracket)
+        if C.C_HYPER not in present:
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_HYPER)
+            if t is not None:
+                t.set_random_hyper_curse(g.rng)
+        if C.C_ZODIAC not in present:
+            t = tile_for_item_scatter(g, C.NORMAL, C.G_ZODIAC)
+            if t is not None:
+                t.set_zodiac(glyphs.random_zodiac(g.rng))
 
 
 @register
@@ -2368,7 +2543,7 @@ class TakeoutBox(Item):
         count = sum(1 for t in g.rack if t is not None)
         if count > 0:
             g.rack = [None] * 10
-            g.money_change += count
+            g.add_money(count)
             g.earnings[self.name] = g.earnings.get(self.name, 0) + count
 
 
@@ -2387,56 +2562,19 @@ class Television(Item):
     def start_of_grid(self, g: GenCtx) -> None:
         t = tile_for_item_scatter(g, C.NORMAL, C.G_ITEM)
         if t is not None:
-            t.set_item(random_pool_item(g.rng, "ChessBuildItems"))
+            t.set_item(random_pool_item(g.rng, "ChessBuildItems", g.player))
 
 
 @register
 class TenPinBowling(Item):
     game_class = "TenPinBowling"
 
-    def _chain(self, g: GenCtx, avail: list[Tile]) -> list[Tile]:
-        """``GetAdjacentTiles``: first adjacency chain of the longest feasible length."""
-        from cursed_words_solver.sim.game.core import adjacent_tiles
-
-        def grow(chain: list[Tile], pool: list[Tile], want: int) -> list[Tile] | None:
-            if len(chain) == want:
-                return chain
-            ids = {id(t) for t in chain}
-            pool_ids = {id(t) for t in pool}
-            nxt = [a for a in adjacent_tiles(g.grid, chain[-1].x, chain[-1].y, g.player) if id(a) in pool_ids and id(a) not in ids]
-            if not nxt:
-                return None
-            pick = nxt[0]
-            rest = [t for t in pool if t is not pick]
-            return grow(chain + [pick], rest, want)
-
-        want = self.var(0)
-        while want > 0:
-            for start in avail:
-                got = grow([start], [t for t in avail if t is not start], want)
-                if got is not None:
-                    return got
-            want -= 1
-        return []
-
     def start_of_grid(self, g: GenCtx) -> None:
-        from cursed_words_solver.sim.game.core import adjacent_tiles
-
-        tiles = shuffle(g.rng, list(g.grid.available()))
-        base = [t for t in tiles if t.is_type(C.NORMAL) and t.get_glyph() == C.G_LETTER]
+        near = None
         if g.player.unpacked_of("Magnet"):
-            near: set[int] = set()
-            for t in g.grid.available():
-                if t.get_glyph() in (C.G_NUMBER, C.G_FRACTION):
-                    near |= {id(a) for a in adjacent_tiles(g.grid, t.x, t.y, g.player) if a.get_glyph() == C.G_LETTER}
-            base = [t for t in base if id(t) in near]
-        chain = self._chain(g, base)
-        if not chain:
-            chain = self._chain(g, [t for t in tiles if t.get_glyph() == C.G_LETTER])
-        if not chain:
-            chain = self._chain(g, [t for t in tiles if t.is_type(C.NORMAL)])
-        if not chain:
-            chain = self._chain(g, tiles)
+            near = [a for t in g.grid.available() if t.get_glyph() in (C.G_NUMBER, C.G_FRACTION)
+                    for a in adjacent_tiles(g.grid, t.x, t.y, g.player) if a.get_glyph() == C.G_LETTER]
+        chain = scatter_chain(g, self.var(0), near)
         n = len(chain)
         if n:
             start = 1 if n > 9 else g.rng.range(1, 11 - n)
@@ -2455,7 +2593,7 @@ class Toolbox(_ColourScatterer):
             t = tile_for_item_scatter(g, c, C.G_ITEM)
             if t is None:
                 continue
-            item = random_colour_build_item(g.rng, c)
+            item = random_colour_build_item(g.rng, c, g.player)
             if item is None:
                 continue
             t.tile_type = c
@@ -2633,3 +2771,12 @@ class Xray(Item):
         for t in g.grid.available():
             if t.is_type(self.relevant_colours[0]) and t.srep() in C.VOWELS and not t.is_blank():
                 t.set_glyph(C.G_BLANK)
+
+
+# ---------------------------------------------------------------------------- DLC classes
+
+# Importing them registers their classes. A module may be missing while the DLC batches are
+# being merged; an error inside one still surfaces.
+for _name in ("items_dlc_a", "items_dlc_b"):
+    if find_spec(f"cursed_words_solver.sim.game.{_name}") is not None:
+        import_module(f"cursed_words_solver.sim.game.{_name}")

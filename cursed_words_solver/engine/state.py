@@ -28,6 +28,18 @@ class Step:
     item: str = ""  # RelevantItem slug (trace only)
     note: str = ""
     float_mult: bool = False
+    # Side effects of the step the simulator applies after scoring (``DisplayScoreSteps``).
+    # Never read by scoring; class-level defaults (``init=False``) cost nothing per step.
+    # WalletColoursToAdd / WalletColoursToRemove (Prismatic Crystal); a step's removal
+    # comes before its addition.
+    wallet_add: "tuple[str, ...] | list[str]" = field(default=(), init=False)
+    wallet_remove: int = field(default=0, init=False)
+    upgrade_class: str | None = field(default=None, init=False)  # ItemTypeToUpgrade
+    add_class: str | None = field(default=None, init=False)  # ItemTypeToAddToInventory
+    dice_rolls: "tuple[int, ...]" = field(default=(), init=False)  # DiceRollInfo.EnemyValues (sampled)
+    # PlayerConsumableTiles changes in order: ("remove_random",), ("blank", tile_type),
+    # ("copy", grid_index), ("copy_random",), ("domino",). ``consumables`` only counts slots.
+    rack_ops: "tuple[tuple, ...]" = field(default=(), init=False)
 
     def next(self) -> "Step":
         """``GetMatchingStep``: copy tile scores, money and rack; fresh word bonus."""

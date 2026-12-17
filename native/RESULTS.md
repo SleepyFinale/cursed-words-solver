@@ -14,8 +14,10 @@ checkout (branch `dlc`, HEAD 2781e25 plus the uncommitted native work) on a Ryze
 
 All 11 episodes also play identical trajectories with native on and off. Real training
 episodes run **2.5x** faster in one process and **1.6x** faster in the 6-worker pool (2.1x in
-summed episode time). The biggest remaining gap is Nat-H4's Random Access Memory pin, a
-container item that is not ported.
+summed episode time). The biggest remaining gap was Nat-H4's Random Access Memory pin, a
+container item, now ported (section 8). Phase 2 (section 9, on HEAD 3395cff) adds cheaper
+simulator state copies: **2.38x** single-process steps/s over 3395cff on 25 episodes (3.8x on
+Nat-H4 crown runs) and 1.49x summed pool episode time, with identical trajectories.
 
 ## 1. Build and install
 
@@ -226,10 +228,8 @@ The simulator's state clones are now the largest single cost.
 
 ## 7. Remaining gaps, by impact
 
-1. **Containers** (`RandomAccessMemory`, which is Nat-H4's pin, plus Snapshot, Frankenstein and
-   IceCube) fall back entirely. They account for 35% of recorded real score calls, 29% of native
-   pool episode time, and 9.5% of pre-DLC capture boards. Porting them as flattened part lists
-   (scoring_frame.md, section 7) is the largest remaining win.
+1. ~~**Containers**~~: ported 2026-12-11 (section 8). IceCube is a DLC class, so its plans are
+   `dlc_ref` and stay on Python.
 2. **DLC plans** (`dlc_ref`) and DLC searches stay on Python. 19 of the 20 newest F8 captures are
    DLC boards. The simulator is not DLC-ported yet either.
 3. `rl/rules.py:_objective` (arrange) and `sim/game/encounter.py:score_preview` call `plan.score`
@@ -237,3 +237,218 @@ The simulator's state clones are now the largest single cost.
    episodes (about 3%). Those files are outside the engine.
 4. The native search needs numba only for its table builder (`engine/_jit.py`). Moving those
    pure-numpy builders out of `_jit` would remove that dependency.
+
+## 8. Containers (2026-12-11, ABI 4)
+
+RandomAccessMemory (Nat-H4's pin), Frankenstein and Snapshot now compile, in slots and as
+scattered board items. Measured in a worktree at fb5dabc on the same machine. Other sessions
+were running on it at times, so the pool numbers are noisy (see below).
+
+**Design.** The containers are compiled in Python (`native._container`). Each item record has
+a `kind` (`plan.h` `ItemKind`):
+
+* `IK_CONTAINER` (RAM, Frankenstein): `parts_off`/`parts_len` point into a plan-level `parts`
+  list. The frame applies each part once, in order, whatever the entry's repeats. Hourglass
+  reverses the entries but never the parts.
+* `IK_REDIRECT` (Snapshot): `target` is the record of `nested[0]`. It is applied `reps` times,
+  or never if the target has no TILE/WORD/SUBMISSION hook (for example Scissors).
+
+These follow `calc._score_fast` F11 and `_apply_dyn`. Every part and target gets a record of
+its own, because Python clones it with its container. Identity tests therefore hold: a part is
+never a slot record, a stateful part has its own per-call state, and a nested container is
+not expanded again (C8). One branch needed a Python-computed table: the Arrivals/Departures
+`inst in ctx.stickers[k].nested`, which uses dataclass `==`. It goes into the hook's extras
+(`_frankenstein_extras`). `plan.unpacked` no longer rejects containers, because no non-DLC
+hook reads it.
+
+`engine/dlc_search.py`'s beam proxy now scores through `plan.score_fast_value`, which gives
+the same value and type. Crown-7 Nat-H4 boards run the DLC search (`dlc_mode`), and its 65k
+proxy calls per episode were Python-only.
+
+**Coverage.** The recording comes from 14 real Nat-H4 PPO episodes: crowns 0-7 plus 6 quests
+(PlayingFavourites, TheBonesRound, Lexographer, SicilianDefense, Masochist, Chromaphilia), with
+policy ppo3g2, arrange, keyed and shaping 0.15. It holds 518,038 calls on 5,352 plans.
+
+| | before | after |
+|---|---|---|
+| native coverage | 270,677 (52.3%) | **445,927 (86.1%)** |
+| `container` | 175,250 (33.8%) | 0 |
+| `kwargs:groups,words` (DLC search, multi-word groups: `_score_ref` by design) | 72,111 (13.9%) | 72,111 (13.9%) |
+| native vs live `_score_fast` mismatches | 0 | **0** |
+| round-log captures that compile (all 3,433) | 2,815 (283 `container`) | 3,098 (0 `container`; the rest are 332 `dlc_ref`, 3 fail to replay) |
+
+Calls whose recorded value differs from the pickled plan are not mismatches. `arrange`
+permutes `plan.stickers` in place, and the plan is pickled at episode end. Re-permuting the
+stickers reproduces the recorded values.
+
+Per call, warm, on the 445,927 covered calls: `_score_fast` takes 22.1 us. `native.score_value`
+takes 0.71 us, and the batched form takes 0.41 us. Cold, including compile: 23.8 us vs 4.0 us.
+
+**Parity.**
+* Check mode (`CWS_NATIVE_CHECK=1`, every call compared live) on the 14 episodes:
+  * 1,047 native searches matched a fresh Python `ExactSearch` (96,359 candidates).
+  * 445,927 production score calls (`score_fast_value`, `plan.score`) and 1,756,202 score
+    calls inside the reference searches matched.
+  * The only search fallbacks were 10 `dlc` searches (crown-7 lowercase boards).
+* Trajectories (actions, log-probs, rewards, outcome, observation hashes) were **25/25
+  identical** in two comparisons, new native vs `CWS_NO_NATIVE=1` and new native vs the
+  fb5dabc native build. The 25 episodes were the 14 Nat-H4 runs plus the 11 original `JOBS`.
+* On the 283 container capture boards: 84,900 random-path score calls, and 60 native searches
+  with training budgets (82,565 candidates). All were identical.
+* `tests/engine/test_native_containers.py` (25 tests) covers:
+  * every container class, nesting, Scissors, GoldenRecord, hookless and stateful parts;
+  * Hourglass 0/1/2, Overhand and Human Boy over Snapshot and container stamps, Playing
+    Favourites, and the Arrivals/Departures Frankenstein branch;
+  * Capybara-style in-place swaps, a duplicate container (fallback), scattered containers,
+    3x70-plan fuzz, native search on a RAM board, and the committed
+    `nat_h4_calls_sample.pkl.xz` (2,000 recorded calls, 100% native).
+* Mutants were caught by 10 tests: parts reversed, and the Frankenstein branch removed.
+
+**Tests.**
+
+| run | before (fb5dabc) | after |
+|---|---|---|
+| `pytest tests -n 6`, `CWS_REQUIRE_NATIVE=1` | 5074 passed, 9 skipped, 49 xfailed, 1 xpassed | **5099 passed**, 9 skipped, 49 xfailed, 1 xpassed |
+| `pytest tests -n 6`, `CWS_NO_NATIVE=1` | | 3020 passed, 2075 skipped, 49 xfailed, 1 xpassed |
+| `pytest tests/engine -n 6`, `CWS_REQUIRE_NATIVE=1 CWS_NATIVE_CHECK=1` | | 3182 passed, 7 xfailed |
+
+**Speed.** Single process, `native_e2e.py wall`. The arms were interleaved (new, base, new,
+base), plus one `CWS_NO_NATIVE=1` run. Steps/s is from the best run.
+
+| episodes | steps | fb5dabc native | new native | Python |
+|---|---|---|---|---|
+| Nat-H4 crown runs with the RAM pin (9) | 1,040 | 9.1 | **20.4** (2.2x) | 9.9 |
+| the same without job 7 (crown 7, DLC search) | 948 | 10.8 | **32.6** (3.0x) | 11.7 |
+| Nat-H4 quest runs (6; quests replace the pin) | 567 | 42.7 | 44.2 | 15.4 |
+| other 10 characters | 1,050 | 35.3 | 37.8 | 12.2 |
+| all 25 | 2,657 | 16.9 | **29.0** (1.7x) | 11.6 |
+
+Per Nat-H4 crown episode (fb5dabc -> new, best of 2):
+
+| crown | time |
+|---|---|
+| 0 | 6.6 -> 3.0 s |
+| 1 | 13.1 -> 4.6 s |
+| 2 | 19.3 -> 4.9 s |
+| 3 | 11.3 -> 3.7 s |
+| 4 | 21.7 -> 6.0 s |
+| 5 | 5.6 -> 2.4 s |
+| 6 | 4.0 -> 2.1 s |
+| 7 | 25.7 -> 21.9 s (the DLC search dominates) |
+
+**Training-style pool.** Same setup as section 4b: 6 workers, 60 `sample_job` jobs, 5,677
+steps, of which 8 are Nat-H4 jobs.
+
+| pair | fb5dabc | new |
+|---|---|---|
+| 1 | 95.4 steps/s | 172.2 steps/s |
+| 2 | 97.3 steps/s | 131.4 steps/s |
+| 3 (quietest machine) | 151.9 steps/s | 186.1 steps/s (1.23x) |
+
+Nat-H4 summed episode time fell from 74-87 s to 23-29 s (49.9 -> 23.0 s in pair 3). Its share
+of episode time fell from 22-25% to 12-13%.
+
+**Remaining on Nat-H4 episodes.** These are the DLC search (`dlc_mode`, crown 7) and its
+multi-word `groups` validation calls, which go to `_score_ref` by design. Nothing else falls
+back.
+
+## 9. Phase 2 integrated: containers + cheaper simulator state copies (2026-12-14)
+
+Section 8 (containers, ABI 4) and the simulator clone work were developed separately on
+fb5dabc. Both are now applied together on HEAD 3395cff, which adds the v5.17 engine mechanics
+(Full Moon `moon_key`, domino/wire exits, Duck, Chicken Foot, Naughty List) and the CMake venv
+detection. The applies merged cleanly, with no conflicts. The module was built with
+`native\build.ps1 -Name final -Clean -Install` and loads with `LOAD_ERROR None`, `STALE False`,
+ABI 4. The reference arm is a temporary worktree at 3395cff with its own native build (ABI 3).
+
+**Simulator state copies** (`sim/game/agent.py` `snapshot`/`restore`, `rl/actions.py`
+`CandidateBuilder`, `sim/game/encounter.py`, `rl/rules.py`). The design is described in
+docs/game-research/sim-game.md, "State copies":
+
+* one pickle per decision, restored for each afterstate;
+* one engine plan per decision for straight submits;
+* move afterstates copy only the player's item rows, and a reorder-only move pickles nothing;
+* the game RNG is rebuilt with `setstate` rather than pickled;
+* the cyclic GC is paused during `build()`.
+
+`CWS_CHECK_SNAPSHOT=1` re-verifies every snapshot and memoised submit.
+
+**Tests** (`pytest tests -n 6`, both trees measured on this machine):
+
+| run | HEAD 3395cff | integrated |
+|---|---|---|
+| `CWS_REQUIRE_NATIVE=1` | 5081 passed, 9 skipped, 49 xfailed, 1 xpassed | **5115 passed**, 9 skipped, 49 xfailed, 1 xpassed (6:11) |
+| `CWS_NO_NATIVE=1` | 3027 passed, 2050 skipped, 49 xfailed, 1 xpassed | **3036 passed**, 2075 skipped, 49 xfailed, 1 xpassed (7:54) |
+| `tests/engine`, `CWS_REQUIRE_NATIVE=1 CWS_NATIVE_CHECK=1` | | **3188 passed**, 7 xfailed |
+
+The +34 tests are `test_native_containers.py` (25, which skip without the module) and
+`tests/sim/test_snapshot.py` (9). There are no failures.
+
+**Trajectories** (actions, log-probs, rewards, outcome, observation hashes). All runs use policy
+ppo3g2 with arrange, keyed RNG and shaping 0.15. The 25 single-process episodes are:
+
+* 14 Nat-H4 runs: crowns 0-7, plus the quests PlayingFavourites, TheBonesRound, Lexographer,
+  SicilianDefense, Masochist and Chromaphilia;
+* the 11 `native_e2e.py` `JOBS`, one per character, including Spike's Masochist run.
+
+| comparison | result |
+|---|---|
+| integrated native vs HEAD native, 25 episodes | **25/25 identical** |
+| integrated native vs integrated `CWS_NO_NATIVE=1`, 25 episodes | **25/25 identical** |
+| integrated native with `CWS_CHECK_SNAPSHOT=1` vs HEAD, 25 episodes | **25/25 identical**, no assertion |
+| 6-worker pool, integrated vs HEAD: 11 `JOBS` + 60 `sample_job` jobs | **71/71 identical** (7,006 steps; all 11 characters; crowns 0-7; 20 quest runs over 13 quests; targets Blue, Cash, Cards, Void, Chess, Rainbow) |
+
+**Speed, single process** (`native_e2e.py wall` over the same 25 episodes, 2,537 steps). The
+arms were interleaved (new, HEAD, new, HEAD) on an idle machine; times are best of 2.
+
+| episodes | steps | HEAD | integrated | x |
+|---|---|---|---|---|
+| Nat-H4 crown runs, RAM pin (8) | 827 | 18.3 steps/s | **70.2** | 3.84x |
+| Nat-H4 quest runs (6) | 568 | 45.4 | **76.6** | 1.69x |
+| the 11 `JOBS` | 1,142 | 36.6 | **63.0** | 1.72x |
+| all 25 | 2,537 | 28.5 (89.0 s) | **67.9** (37.4 s) | **2.38x** |
+
+The two runs per arm agreed within 0.5%. Per Nat-H4 crown (HEAD -> integrated): 0: 6.27 ->
+1.88 s, 1: 10.18 -> 2.57 s, 2: 6.37 -> 1.34 s, 3: 9.32 -> 2.16 s, 4: 4.19 -> 1.15 s,
+5: 4.54 -> 1.33 s, 6: 3.65 -> 1.01 s, 7: 0.74 -> 0.34 s. The other characters gained
+1.36-1.79x, from the cheaper state copies alone.
+
+**Speed, 6-worker pool** (same setup as 4b: `spawn_pool(6, init_worker)`, 60 `sample_job` jobs,
+5,637 steps, 8 Nat-H4 jobs). Three interleaved pairs:
+
+| | HEAD | integrated |
+|---|---|---|
+| wall, runs 1/2/3 | 152.5 / 152.2 / 151.9 s (37.0 steps/s) | 118.2 / 118.1 / 117.9 s (**47.7 steps/s**, 1.29x) |
+| summed episode time | 328.8 s | 220.4 s (**1.49x**) |
+| summed, without the tail episode | 190.1 s | 109.9 s (**1.73x**) |
+
+The wall time is set by one episode: job 33, Nat-H4 crown 0 with target Chess. It takes 138 s
+on HEAD and 110 s integrated, so the other 59 episodes finish long before it does. That episode
+runs 48 DLC searches (`dlc_search`, Python by design). In its cProfile, nearly all of the time
+is `DlcSearch.run`:
+
+* 478k multi-word `_score_ref` calls (`kwargs:groups,words`), 104 s profiled;
+* `upper_lower` validation, 53 s;
+* 126.7M `ETile.moon_key` property calls, 30 s. `moon_key` is new in 3395cff and is
+  recomputed on every call; caching it per tile is an exact speedup for this tail.
+
+Both arms have this tail, and it is not caused by the integrated changes. The section 4b and
+section 8 pool numbers (77-186 steps/s) used fb5dabc, whose sampled jobs did not produce this
+tail, so they are not comparable with this table.
+
+**Time split** (`split.py` perf_counter timers, the 11 `JOBS`, 1,142 steps):
+
+| | HEAD: 31.6 s (36.2 steps/s) | integrated: 18.3 s (62.6 steps/s) |
+|---|---|---|
+| `CandidateBuilder.build` in total | 28.6 s (90%) | 15.0 s (82%) |
+| search (`exact_find_best_words`) | 13.3 s (42%) | 10.2 s (56%) |
+| afterstates (`_after`) | 8.2 s (26%), 11,796 | 4.0 s (22%), 11,796 |
+| move afterstates | 6.7 s (21%), 22,686 | 0.65 s (3.5%), 22,686 |
+| `pickle.loads` / `pickle.dumps` | 6.3 s / 4.0 s, 35,294 each | 1.8 s / 0.38 s, 16,992 / 2,956 |
+| cyclic GC | 2.4 s (7.4%) | 0.49 s (2.7%) |
+| `Encounter.score_preview` | 2.1 s (6.7%) | 0.56 s (3.1%) |
+| torch (`Actor.choose`) | 1.2 s | 1.2 s |
+| arrange (`best_arrangement`) | 0.94 s | 0.79 s |
+
+Search is again the largest cost (56%). State copies (pickle plus GC) fell from 40% to 15%
+of episode time.

@@ -1,6 +1,6 @@
 """PPO self-improvement: CPU actor processes play runs with the current policy (sampled),
 the GPU learner updates it. Every ``--eval-every`` updates the greedy policy plays the gate seed
-set (``evaluate.gate_jobs``, 404 runs); it becomes the champion when it beats the current champion
+set (``evaluate.gate_jobs``, 766 runs); it becomes the champion when it beats the current champion
 paired (``evaluate.promote_ok``: more wins and more outcome, one of them >= 1 SE).
 
 Loss: PPO clip + value + adaptive entropy bonus (coefficient moved in log space each update so

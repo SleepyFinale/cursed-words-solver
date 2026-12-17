@@ -11,6 +11,7 @@ from typing import Any
 
 from cursed_words_solver.engine.item_data import CLASS_TO_SLUG
 from cursed_words_solver.sim.game import core as C
+from cursed_words_solver.sim.game import glyphs
 from cursed_words_solver.sim.game.core import GridData, Tile
 from cursed_words_solver.sim.game.items import Item, catalog_rows, make_item
 from cursed_words_solver.sim.game.player import BossModifier, HistoricWord, Node, boss_rows
@@ -22,10 +23,17 @@ _ASCENSIONS = {
 _SLUG_TO_CLASS = {s: c for c, s in CLASS_TO_SLUG.items()}
 
 
+_SYMBOL_GLYPH = {
+    **dict.fromkeys(glyphs.DICE, C.G_DICE), **dict.fromkeys((s for v in glyphs.DOMINOES_BY_NUMBER.values() for s in v), C.G_DOMINO),
+    **dict.fromkeys(glyphs.WIRES, C.G_WIRE), **dict.fromkeys(glyphs.ZODIAC_SIGNS, C.G_ZODIAC),
+    **dict.fromkeys(glyphs.BRACKETS, C.G_BRACKET),
+}
+
+
 def _int(raw: Any, default: int = 0) -> int:
     try:
-        if isinstance(raw, str) and raw.strip().lower() in ("inf", "infinity"):
-            return 10**18
+        if isinstance(raw, str) and raw.strip().lower() in ("inf", "infinity", "-inf"):
+            return -(1 << 63) if raw.strip().startswith("-") else (1 << 63) - 1
         return int(raw)
     except (TypeError, ValueError):
         return default
@@ -92,6 +100,8 @@ def item_from_row(row: dict[str, Any]) -> Item | None:
         it.fields.pop("StitchedItems", None)
     if cls == "Snapshot":
         it.fields.pop("SnapshottedItem", None)
+    if cls == "IceCube":
+        it.fields.pop("FrozenItem", None)
     nested = [n for n in (row.get("nested") or []) if isinstance(n, dict)]
     if nested:
         kids = [k for k in (item_from_row(n) for n in nested) if k is not None]
@@ -101,6 +111,8 @@ def item_from_row(row: dict[str, Any]) -> Item | None:
             it.stitched = kids
         elif cls == "Snapshot" and kids:
             it.snapshotted = kids[0]
+        elif cls == "IceCube" and kids:
+            it.frozen_item = kids[0]
     return it
 
 
@@ -121,14 +133,17 @@ def tile_from_row(row: dict[str, Any]) -> Tile:
     t.white = bool(row.get("white"))
     t.tile_type = C.TYPE_FROM_GAME.get(str(row.get("type") or "Normal"), C.NORMAL)
     t.value_modifier = _int(row.get("value_modifier"))
-    t.cactus_growth = _int(row.get("cactus_growth"))
+    if t.glyph == C.G_LETTER and t.letter in _SYMBOL_GLYPH:
+        t.glyph = _SYMBOL_GLYPH[t.letter]  # a destroyed tile exports as a Letter, with its old face
+    t.rotation = _int(row.get("rotation"))
+    if row.get("cactus_bonus") is not None:
+        t.has_cactus_bonus, t.cactus_bonus = True, _int(row["cactus_bonus"])
+    elif "cactus_growth" in row and t.tile_type == C.CACTUS:
+        # Pre-DLC export: letter value + growth. Today a cactus is worth its bonus alone.
+        t.has_cactus_bonus, t.cactus_bonus = True, _int(row.get("value"))
     flags = set(row.get("flags") or ())
-    t.was_consumable = "was_consumable" in flags
-    t.was_glitch = "was_glitch" in flags
-    t.crossed_out = "crossed_out" in flags
-    t.in_void = "in_void" in flags
-    t.destroyed = "destroyed" in flags
-    t.gone = "gone" in flags
+    for name, attr in C.TILE_FLAGS:
+        setattr(t, attr, name in flags)
     if row.get("available") is False and not (t.in_void or t.destroyed):
         t.destroyed = True
     item = row.get("item")
@@ -140,6 +155,8 @@ def tile_from_row(row: dict[str, Any]) -> Tile:
 def apply_player(player, gs: dict[str, Any]) -> None:
     prow = gs.get("player") or {}
     player.money = _int(prow.get("money"))
+    cash = prow.get("colour_cash")
+    player.colour_cash = [C.TYPE_FROM_GAME.get(str(c), str(c).lower()) for c in cash] if isinstance(cash, list) else []
     for key, arr in (("stickers", player.stickers), ("stamps", player.stamps)):
         rows = prow.get(key) or []
         for i in range(5):
@@ -190,16 +207,81 @@ def apply_run(player, gs: dict[str, Any]) -> None:
     run.embargoed = {str(x) for x in rrow.get("embargoed_items") or []}
     if "has_faced_uncursed_boss" in rrow:
         player.has_faced_uncursed_boss = bool(rrow["has_faced_uncursed_boss"])
-    if "piggy_bank_saved" in rrow:
-        player.piggy_bank = _int(rrow["piggy_bank_saved"])
-    ch = rrow.get("challenge")
-    if isinstance(ch, dict) and ch.get("class"):
-        from cursed_words_solver.sim.game.challenges import make_challenge
+    savings = rrow.get("piggy_bank", rrow.get("piggy_bank_saved"))
+    if savings is not None:
+        setattr(run if hasattr(run, "piggy_bank") else player, "piggy_bank", _int(savings))
+    rows = rrow.get("challenges")
+    if not isinstance(rows, list) or not rows:
+        rows = [rrow.get("challenge")]
+    quests = [q for q in (challenge_from_row(r) for r in rows if isinstance(r, dict)) if q is not None]
+    try:
+        run.challenge = quests[0] if quests else None
+    except AttributeError:  # ``challenge`` as a read-only view of ``active_challenges``
+        pass
+    run.active_challenges = quests
+    # The mod does not export the archetypes yet; without them nothing is excluded.
+    run.excluded_archetypes = [str(a) for a in rrow.get("excluded_archetypes") or ()]
+    bag = rrow.get("custom_bag_tiles")
+    run.custom_bag_tiles = [tile_from_row(t) for t in bag if isinstance(t, dict)] if isinstance(bag, list) else visible_bag(gs)
 
-        try:
-            run.challenge = make_challenge(str(ch["class"]))
-        except KeyError:
-            run.challenge = None
+
+def challenge_from_row(row: dict[str, Any]):
+    """A quest with the state it exports (Munch Time's path and eaten squares; other fields
+    are kept raw in ``fields``)."""
+    from cursed_words_solver.sim.game.challenges import ChallengeRun, make_challenge
+
+    cls = str(row.get("class") or "")
+    if not cls:
+        return None
+    try:
+        quest = make_challenge(cls)
+    except KeyError:
+        quest = ChallengeRun(game_class=cls)
+    fields = row.get("fields")
+    if isinstance(fields, dict):
+        if cls == "MunchTime":
+            quest.path = _coords(fields.get("PathThroughGrid"))
+            quest.munched = _coords(fields.get("MunchedCoordinates"))
+        elif cls == "DLCMegUnlock":  # Bargain Hunter
+            quest.purchase_price = _int(fields.get("CurrentPurchasePrice"))
+        quest.fields = dict(fields)
+    return quest
+
+
+def _coords(raw: Any) -> list[tuple[int, int]]:
+    return [(int(c[0]), int(c[1])) for c in raw or () if isinstance(c, (list, tuple)) and len(c) >= 2]
+
+
+def visible_bag(gs: dict[str, Any]) -> list[Tile]:
+    """The part of the run's forever-tile bag the export shows (the mod does not export
+    ``CustomBagTiles``): forever tiles submitted this encounter, which went into the bag, and
+    the bag tiles seen on any one grid. Forever tiles of earlier encounters that have not come
+    up since are unknown."""
+    words = [[t for t in w.get("tiles") or () if isinstance(t, dict)]
+             for w in (gs.get("encounter") or {}).get("previous_words") or () if isinstance(w, dict)]
+    grid = [t for t in (gs.get("grid") or {}).get("tiles") or () if isinstance(t, dict)]
+
+    def face(row: dict[str, Any]) -> tuple:
+        return tuple(str(row.get(k)) for k in ("glyph", "type", "letter", "number", "fraction", "suit", "piece", "white", "item"))
+
+    bag: list[dict[str, Any]] = [t for w in words for t in w if "forever" in (t.get("flags") or ())]
+    for seen in (*words, grid):
+        have: dict[tuple, int] = {}
+        for t in bag:
+            have[face(t)] = have.get(face(t), 0) + 1
+        for t in seen:
+            if "custom_bag" in (t.get("flags") or ()) and "forever" not in (t.get("flags") or ()):
+                k = face(t)
+                if have.get(k, 0) > 0:
+                    have[k] -= 1
+                else:
+                    bag.append(t)
+    out = []
+    for row in bag:
+        t = tile_from_row(row).get_copy(False)
+        t.forever, t.custom_bag = False, True
+        out.append(t)
+    return out
 
 
 def _infer_ascension(gs: dict[str, Any]) -> int:
@@ -264,12 +346,35 @@ def apply_encounter(enc, gs: dict[str, Any]) -> None:
             continue
         tiles = [tile_from_row(t) for t in w.get("tiles") or [] if isinstance(t, dict)]
         dims = w.get("dims") or [grid.width, grid.height]
-        words.append(HistoricWord(
+        hw = HistoricWord(
             tiles=tiles, words=[str(x) for x in w.get("words") or []], skipped=bool(w.get("skipped")),
             score=_int(w.get("score")), remainder=_int(w.get("remainder")), submitted_round=_int(w.get("round")),
             dims=(int(dims[0]), int(dims[1])), values=[_int(t.get("value")) for t in w.get("tiles") or [] if isinstance(t, dict)],
-        ))
+            methods=[str(x) for x in w.get("methods") or ()], wobbly=[bool(x) for x in w.get("wobbly") or ()],
+        )
+        hw.lower_words = [str(x) for x in w.get("lower_words") or ()]
+        words.append(hw)
     enc.previous_words = words
+    C.sync_type_aliases(enc.player, grid.tiles)
+    C.sync_type_aliases(enc.player, enc.player.consumables)
+    for quest in enc.player.run.active_challenges:
+        if quest.game_class == "DLCHumanBoyUnlock":
+            quest.required_tiles = [t for t in grid.tiles if t.required]
+    _restore_eaten_tiles(enc)
+
+
+def _restore_eaten_tiles(enc) -> None:
+    """Boon Of The Moray Eel's eaten squares (the mod cannot export the coordinate list): the
+    destroyed tiles no boss or Munch Time accounts for."""
+    eels = [e for e in enc.player.unpacked_of("BoonOfTheMorayEel") if not e.fields.get("EatenCoordinates")]
+    if not eels:
+        return
+    other = {tuple(c) for b in enc.bosses for c in b.fields.get("DestroyedCoordinates") or ()}
+    for quest in enc.player.run.active_challenges:
+        other |= set(quest.munched)
+    eaten = [(t.x, t.y) for t in enc.grid.tiles if t.destroyed and (t.x, t.y) not in other]
+    for i, eel in enumerate(eels):
+        eel.fields["EatenCoordinates"] = list(eaten) if i == 0 else []
 
 
 def game_from_game_state(gs: dict[str, Any], *, seed: int | str = 0, wordlist=None):
@@ -315,7 +420,12 @@ def game_from_game_state(gs: dict[str, Any], *, seed: int | str = 0, wordlist=No
         m.drafted = [b for b in (boss_from_row(r) for r in mrow.get("drafted") or [] if isinstance(r, dict)) if b is not None]
         m.floor_mod = _int(mrow.get("floor_mod"), m.floor_mod)
         enc.michael = m
-        if m.drafted:
+        shown = (gs.get("encounter") or {}).get("bosses")
+        if m.drafted and shown == [] and not mrow.get("awaiting_draft"):
+            # The finale puzzle: its encounter has no modifiers on screen any more.
+            enc.bosses = []
+            enc.finale = True
+        elif m.drafted:
             enc.bosses = list(m.drafted)
         # the export is authoritative: Encounter.setup() may have opened a draft from
         # len(drafted) < floor_mod, which is stale mid-encounter (awaiting_draft false)

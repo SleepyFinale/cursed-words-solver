@@ -17,7 +17,7 @@ DEFAULT_DLL = Path(
 PS = r"""
 param([string]$DllPath)
 $asm = [System.Reflection.Assembly]::LoadFrom($DllPath)
-$names = @('TileType','GlyphType','ChessPiece','Suit')
+$names = @('TileType','GlyphType','ChessPiece','Suit','CurseType','ItemTag','ArchetypeExclusionTag')
 $result = [ordered]@{}
 foreach ($n in $names) {
   $t = $asm.GetType($n)

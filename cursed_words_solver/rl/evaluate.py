@@ -99,8 +99,8 @@ def cross_targets(jobs: list[dict], targets) -> list[dict[str, Any]]:
 
 
 def themed_gate_jobs() -> list[dict[str, Any]]:
-    """Build-target gate block: 11 characters x 8 crowns x 1 seed (the first seed of each gate
-    slice, block 1) x each of the character's ``targets.THEMES`` (144 runs). Their FREE twins are
+    """Build-target gate block: every character x 8 crowns x 1 seed (the first seed of each gate
+    slice, block 1) x each of the character's ``targets.THEMES`` (264 runs). Their FREE twins are
     the first-seed rows of ``gate_jobs``, so themed rows pair with FREE ones on the same seed."""
     from cursed_words_solver.rl.targets import THEMES
 
@@ -351,8 +351,8 @@ def paired(a: list[dict], b: list[dict], michael_bonus: float = MICHAEL_BONUS) -
     return res
 
 
-# PPO gate: block 1, 4 seeds per character x crown + 2 per quest = 404 runs. eval_jobs seeds are
-# prefix-stable in per / per_quest, so the earlier 202-run gate (2 / 1) rows are reused.
+# PPO gate: block 1, 4 seeds per character x crown + 2 per quest = 766 runs. eval_jobs seeds are
+# prefix-stable in per / per_quest, so rows of a smaller gate (2 / 1) are reused.
 GATE_PER, GATE_PER_QUEST = 4, 2
 
 

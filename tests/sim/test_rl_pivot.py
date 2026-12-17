@@ -154,8 +154,15 @@ _HEAD_JOBS = {
 
 
 @pytest.mark.parametrize("pivot", [None, (0.0, 2, 4)])
-def test_sample_job_matches_pre_pivot_code(pivot):
+def test_sample_job_matches_pre_pivot_code(pivot, monkeypatch):
+    """On the pre-DLC characters, quests and plans (the lists the hashes were recorded with)."""
     import hashlib
+
+    from cursed_words_solver.sim.game import challenges
+
+    monkeypatch.setattr(P, "CHARS", P.CHARS[:11])
+    monkeypatch.setattr(challenges, "QUESTS", {q: challenges.QUESTS[q] for q in challenges.BASE_QUESTS})
+    monkeypatch.setattr(TG, "SAMPLE_PLANS", TG.SAMPLE_PLANS[:13])
 
     for (mix, n0), want in _HEAD_JOBS.items():
         rng = random.Random(5)

@@ -6,9 +6,10 @@ That happens when:
 
 * the extension is missing, ``CWS_NO_NATIVE=1`` or ``CWS_NO_FASTCALC=1`` is set, or
   ``EnginePlan.score`` is not ``calc._score_fast`` (reference mode, a patched scorer);
-* the plan does not compile (``compile_reason(plan)``): ``dlc_ref``, a container item,
-  a hooked class without a registered native hook, a patched hook registry entry, a
-  value of an unexpected type or out of int64 range, ... (spec scoring_frame.md 7);
+* the plan does not compile (``compile_reason(plan)``): ``dlc_ref``, a hooked class (a
+  container part or Snapshot target included) without a registered native hook, a patched
+  hook registry entry, a value of an unexpected type or out of int64 range, ... (spec
+  scoring_frame.md 7);
 * the call does not finish natively: a status code from the extension (``STATS``).
 
 Loading never breaks the engine: a missing, foreign or stale-ABI ``cws_native`` only sets
@@ -70,7 +71,7 @@ from cursed_words_solver.engine.model import (
 DISABLED = os.environ.get("CWS_NO_NATIVE") == "1" or os.environ.get("CWS_NO_FASTCALC") == "1"
 # Fail loudly instead of falling back when the extension is missing / unusable (tests, CI).
 REQUIRE = os.environ.get("CWS_REQUIRE_NATIVE") == "1" and not DISABLED
-ABI_VERSION = 3
+ABI_VERSION = 4
 LOAD_ERROR: str | None = None  # why the extension is not used (None: loaded and usable)
 
 _C: Any = None
@@ -114,6 +115,10 @@ VL_RELEVANT = frozenset({
 assert set(_dlc_rules.COLOUR_CLASSES) | set(_CONTAINERS) <= VL_RELEVANT
 # Item.ApplyItemToScore replacements / redirects (calc._apply).
 _SPECIAL = frozenset({"Scissors", "LiterarySaga", "Snapshot"})
+# Containers calc._score_fast expands (each nested part once, F11) / redirects (Snapshot ->
+# nested[0]).  native/src/plan.h ItemKind.
+_EXPANDED = ("RandomAccessMemory", "Frankenstein")
+IK_NORMAL, IK_CONTAINER, IK_REDIRECT = 0, 1, 2
 
 INT64_MAX = P.INT64_MAX
 INT64_MIN = P.INT64_MIN
@@ -289,6 +294,7 @@ class EncodeCtx:
         self.queries: list[str] = []
         self.extras: list[int] = []
         self.dyn: list[int] = []
+        self.parts: list[int] = []  # IK_CONTAINER part records
 
     def srep_id(self, s: str) -> int:
         return self._srep.setdefault(s, len(self._srep))
@@ -354,7 +360,9 @@ class RecBuilder:
 def _encode_item(ectx: EncodeCtx, inst, *, scattered: bool = False) -> dict[str, int]:
     cls = inst.cls
     f = dict.fromkeys(_ITEM_FIELDS, 0)
-    if has_python_hook(cls):
+    if cls == "Snapshot":
+        f["hook"] = -1  # applied through its target record (_container: IK_REDIRECT)
+    elif has_python_hook(cls):
         if cls not in NATIVE_IDS:
             raise Unsupported(f"unported:{cls}")
         if cls in KIND_MISMATCH:
@@ -457,12 +465,7 @@ def _plan_unsupported(plan) -> str | None:
         return "dlc_ref"
     items = [plan.character_item, *plan.stickers, *plan.stamps]
     for it in items:
-        if it is None:
-            continue
-        if it.cls in _CONTAINERS or it.nested:
-            return "container"
-    for it in items:
-        if it is not None and has_python_hook(it.cls):
+        if it is not None and it.cls != "Snapshot" and has_python_hook(it.cls):
             if it.cls not in NATIVE_IDS:
                 return f"unported:{it.cls}"
             if it.cls in KIND_MISMATCH:
@@ -557,18 +560,92 @@ def _scat_code(ectx: EncodeCtx, plan, pc, t, recs: list, recmap: dict, insts: li
     _calc._scattered(plan, pc, t)
     tmpl = pc.scat[t.idx]
     cls = tmpl.cls
-    if cls in _CONTAINERS or tmpl.nested or cls == "LiterarySaga":
+    if cls == "LiterarySaga":
         return -3
-    if not has_python_hook(cls):
+    if not has_python_hook(cls) and cls not in _EXPANDED:
         return -2
+    mark = (len(recs), len(insts), len(ectx.parts))
     try:
-        f = _encode_item(ectx, tmpl, scattered=True)
+        k = _new_rec(ectx, tmpl, recs, insts)
     except Unsupported:
+        del recs[mark[0]:], insts[mark[1]:], ectx.parts[mark[2]:]
         return -3
-    recmap[id(tmpl)] = len(recs)
-    insts.append(tmpl)
+    recmap[id(tmpl)] = k
+    return k
+
+
+def _new_rec(ectx: EncodeCtx, inst, recs: list, insts: list) -> int:
+    """A record of its own for ``inst`` (and, for a container, its parts / target)."""
+    f = _encode_item(ectx, inst)
+    k = len(recs)
     recs.append(f)
-    return len(recs) - 1
+    insts.append(inst)
+    _container(ectx, inst, f, recs, insts)
+    return k
+
+
+def _part_rec(ectx: EncodeCtx, part, recs: list, insts: list) -> int | None:
+    """The record ``calc._apply_dyn(part)`` applies (None: it adds no step).  Every part is
+    cloned with its container in Python, so it gets a record of its own, never shared with
+    a slot item (identity tests such as ``s is not inst`` stay false)."""
+    cls = part.cls
+    if cls == "Snapshot":
+        if not part.nested:
+            return None
+        tgt = part.nested[0]  # _apply_dyn: hooks of nested[0], looked up by its class
+        if not (tgt.cls in TILE_HOOKS or tgt.cls in WORD_HOOKS or tgt.cls in SUBMISSION_HOOKS):
+            return None  # Snapshot(Scissors / Snapshot / container / hookless): no step
+        return _new_rec(ectx, tgt, recs, insts)
+    if cls == "LiterarySaga":
+        raise Unsupported("literary_saga")  # DLC (literary_saga_steps): dlc_ref plans only
+    if cls == "Scissors" or cls in TILE_HOOKS or cls in WORD_HOOKS or cls in SUBMISSION_HOOKS:
+        return _new_rec(ectx, part, recs, insts)
+    return None  # no hooks (a nested container included: never expanded again, spec C8)
+
+
+def _container(ectx: EncodeCtx, inst, f: dict[str, int], recs: list, insts: list) -> None:
+    """calc._score_fast F11 / _apply_dyn for a container record ``f`` of ``inst``.
+
+    RandomAccessMemory / Frankenstein (IK_CONTAINER): each nested part once, in order, the
+    entry's repeats ignored (``_orders`` reps -1); Snapshot (IK_REDIRECT): ``nested[0]`` is
+    applied ``reps`` times, or nothing."""
+    cls = inst.cls
+    if cls in _EXPANDED:
+        parts = []
+        for part in inst.nested:
+            r = _part_rec(ectx, part, recs, insts)
+            if r is not None:
+                parts.append(r)
+        f["kind"] = IK_CONTAINER
+        f["parts_off"] = len(ectx.parts)
+        f["parts_len"] = len(parts)
+        ectx.parts.extend(parts)
+    elif cls == "Snapshot":
+        f["kind"] = IK_REDIRECT
+        f["target"] = -1
+        if inst.nested:
+            r = _part_rec(ectx, inst, recs, insts)
+            if r is not None:
+                f["target"] = r
+
+
+def _frankenstein_extras(ectx: EncodeCtx, recs: list, insts: list, slot_recs: set[int]) -> None:
+    """Arrivals / Departures ``inst in ctx.stickers[k].nested`` (items.py:488, 498): the slot
+    Frankenstein records whose nested list contains the record's instance (identity or
+    dataclass ==).  Static: only an equal-slug part can compare equal, and neither class is
+    stateful.  Read by hooks_b5.cpp in_frankenstein_at."""
+    franks = [k for k in sorted(slot_recs) if insts[k].cls == "Frankenstein" and insts[k].nested]
+    if not franks:
+        return
+    for k, it in enumerate(insts):
+        if it.cls in ("Arrivals", "Departures") and recs[k]["hook"] >= 0:
+            if recs[k]["extra_len"]:
+                raise Unsupported(f"extras:{it.cls}")
+            hits = [fk for fk in franks if it in insts[fk].nested]
+            if hits:
+                recs[k]["extra_off"] = len(ectx.extras)
+                recs[k]["extra_len"] = len(hits)
+                ectx.extras.extend(hits)
 
 
 def _compile(plan, pc):
@@ -591,21 +668,20 @@ def _build(plan, pc) -> NativeHandle:
     recs: list[dict[str, int]] = []
     recmap: dict[int, int] = {}
     insts: list = []
-    # Slot items (hookless ones too: hooks may read other items).
+    # Slot items (hookless ones too: hooks may read other items), each container followed
+    # by its part / target records.
     for it in [plan.character_item, *plan.stickers, *plan.stamps]:
         if it is not None and id(it) not in recmap:
-            recmap[id(it)] = len(recs)
-            insts.append(it)
-            recs.append(_encode_item(ectx, it))
+            recmap[id(it)] = _new_rec(ectx, it, recs, insts)
+    slot_recs = set(recmap.values())
     # plan.unpacked: ctx.unpacked holds the ORIGINAL instances (calc.py:1509-1510), never
     # the per-call clones.  A stateful item gets its own record (never applied, so its
     # per-call state stays the compiled initial values, and `is` against the slot clone is
     # false); a non-stateful one is the same object in Python, so it shares the record.
     unpacked = []
     unpacked_recs: dict[int, int] = {}
+    # (No non-DLC hook reads ctx.unpacked; containers and their parts are plain records here.)
     for it in plan.unpacked:
-        if it.cls in _CONTAINERS or it.nested:
-            raise Unsupported("container")
         if _calc._needs_clone(it):
             r = unpacked_recs.get(id(it))
             if r is None:
@@ -705,6 +781,7 @@ def _build(plan, pc) -> NativeHandle:
             fm_pool.extend(lst)
         flat.extend(d[name] for name in _TILE_FIELDS)
     assert len(flat) == nf * len(gt)
+    _frankenstein_extras(ectx, recs, insts, slot_recs)
     # grid._by_xy over the bounding box of all keys
     keys = list(grid._by_xy)
     if keys:
@@ -751,7 +828,7 @@ def _build(plan, pc) -> NativeHandle:
     )
     items_flat = [r[name] for r in recs for name in _ITEM_FIELDS]
     h = _C.Plan(header, flat, at_xy, fm_pool, bosses, poison, items_flat, ectx.extras, ectx.dyn, unpacked, [],
-                prev_rows, [b for row in vl_rows for b in row])
+                prev_rows, [b for row in vl_rows for b in row], ectx.parts)
     return NativeHandle(h, tuple(ectx.queries), recmap, recs, insts)
 
 
@@ -797,7 +874,11 @@ def _compile_order(nat: NativeHandle, plan) -> bool:
         if kind == "stamp" and slot in plan.overhand:
             reps += max(0, plan.overhand[slot])  # calc._orders: range(negative) applies nothing
         r = rm[id(inst)]
-        if nat.recs[r]["hook"] < 0:
+        f = nat.recs[r]
+        if f["kind"] == IK_CONTAINER:
+            entries += [r, 1]  # calc._orders reps -1: parts once each, no repeats
+            continue
+        if (f["target"] if f["kind"] == IK_REDIRECT else f["hook"]) < 0:
             continue  # no scoring hook: the Python apply adds no step
         if not (-(1 << 31) <= reps < (1 << 31)):
             return False

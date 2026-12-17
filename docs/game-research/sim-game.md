@@ -32,6 +32,31 @@ its state as melmod `game_state/1`, the same format real captures replay from ex
 | `buildvalue.py` | — | long-horizon item value: leave-one-out contributions per stage, `ItemGrowth` (class growth model), survival weights |
 | `chartune.py` | — | per-character settings (L3): successive-halving search over `PowerConfig` knobs on paired seeds → `char_overrides` table |
 
+### State copies (`agent.clone` / `snapshot` / `restore`, 2026-12)
+
+`clone(game, light=...)` is one C pickle round-trip (`CWS_DEEPCOPY_CLONE=1`: the deepcopy
+reference). The shared word list, and for light copies the run stats and previous words, are
+detached for the dump and re-attached. The game RNG's `random.Random` is not pickled: each copy
+is rebuilt from its state with `setstate`, which gives the same values as unpickling it.
+
+The RL candidate builder (`rl/actions.py` `CandidateBuilder.build`) lists every afterstate of
+one decision from the same state. It therefore pays for one copy per decision:
+
+* `snapshot(determinize(clone(game), key))` is pickled once, and each afterstate is a
+  `restore`. Copies share the never-mutated `Event` objects, each in a list of its own.
+* Straight submits of one decision score on one engine plan (`Encounter._preview_memo`). A
+  submit falls back to its own plan when Capybara reorders the items or a Glitch tile on its
+  path is settled.
+* Move afterstates copy only the player's item rows (`_move_player`). When no Left Hand
+  favourite or Underhand target is involved, a move only reorders a row, so the copy gets new
+  row lists of the same items and nothing is pickled.
+* The cyclic GC is paused inside `build()`.
+
+Light afterstates still share `run.stats` with the real game, as before, so a sell candidate
+adds to the real `total_cash_earned`. `CWS_CHECK_SNAPSHOT=1` re-dumps every snapshot source
+on restore and at the end of `build()`, and replays each memoised submit on a plan of its own.
+Trajectories are identical to the per-afterstate clones (native/RESULTS.md, section 9).
+
 ## Validation (2026-10-16)
 
 - **Scoring through sim state:** every melmod 1.4 capture (149 in the local round logs, 14
@@ -115,6 +140,23 @@ of the 2026-10-24/25 journals plus the older round logs; run with `PYTHONIOENCOD
   crown 6, Crystal Ball = Octacles crown 6). Their ports are checked against the decompile only.
 
 Tests: `tests/sim/test_game_sim.py`, `tests/sim/test_game_rules.py`.
+
+### DLC port validation (v5.17, 2026-12-17)
+
+The simulator plays the DLC: 520 items, 22 characters, 31 quests and Build-a-Quest, archetype
+exclusion, DLC tiles, colour cash, shop and item hooks. Spec: [sim-dlc-port-spec.md](sim-dlc-port-spec.md).
+
+- Captures: all 480 DLC and 764 older submits score the same through the simulator state as
+  through the engine on the raw capture.
+- Crash sweep: 360 greedy runs (22 characters x crowns 0-7, every quest x 4, 60 Build-a-Quest
+  combinations; half of them dealt random items, 498 different ones, with easy targets). 358
+  finished. The other 2 had a Frankenstein without stitched stickers, dealt by the sweep itself.
+- `sim_validate.py shops`: the recorded shops are pre-DLC, so price (Cursed VHS 18 -> 22) and stock
+  differences are expected. The new shop rules are not yet checked against recorded DLC shops.
+- `sim_validate.py dynamics` stops with "cannot submit now", as it did before the port.
+- Not independently reviewed yet: catalog / run setup, tiles / board generation, and the
+  Zodiac / Hypercurse / Numbers / Boons item hooks (`items_dlc_b.py`).
+- The RL observation is v5. Old policies load (padded) but must be retrained.
 
 ## Policies so far (Carpman, crown 0, 16 seeds)
 
@@ -1424,6 +1466,13 @@ the Curse plan above nearly doubled wins at t 1.22. **Wins route (2026-11-07):**
 - RNG is Python's, not Unity's: runs are statistically, not bit-for-bit, faithful.
 - `GetValidNextTiles` is only needed for Carousel Horse's knight squares; that uses plain
   knight moves (+ Hungry Snake wrap).
+- Run setup (v5.17): `RunConfig.challenges` starts several quests at once (Build-a-Quest; invalid
+  combinations raise `ValueError`, `chaotic=True` lifts what the menu's chaotic switch lifts).
+  `archetypes.py` ports the 7-of-12 archetype choice, made right after the boss drafts;
+  `exclude_archetypes=False` turns it off and `dlc_disabled=True` plays the base game (no DLC items,
+  characters or quests, 5 archetypes).
+- RL columns, class ids and vocabularies are append-only (`data/game/rl_vocab.json`). After a catalog or
+  layout change run `scripts/update_rl_vocab.py`; once obs v5 shards exist, bump `OBS_VERSION` first.
 - Unlock profile is "everything unlocked"; `RunConfig.unlocked_characters` controls secret
   bosses and `character_never_won` the Shop Advice starter item. This is on purpose (the AI is
   for the full game); real shops on a partly unlocked save differ only by the locked items

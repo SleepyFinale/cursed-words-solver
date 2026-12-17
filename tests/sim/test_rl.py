@@ -323,11 +323,15 @@ def test_curriculum_weights_clamp_and_determinism():
 
 def test_gate_jobs_and_promotion_rule():
     from cursed_words_solver.rl.evaluate import eval_jobs, gate_jobs, key, paired, promote_ok
+    from cursed_words_solver.sim.game.challenges import QUESTS
+    from cursed_words_solver.rl.teacher import CHARS
 
     old = eval_jobs(per=2, per_quest=1, block=1)
     new = gate_jobs()
-    assert len(old) == 202 and len(new) == 404
-    assert {key(j) for j in old} <= {key(j) for j in new}   # rows of the 202-run gate stay valid
+    n_chars, n_quests = len(CHARS), len(QUESTS)
+    assert (n_chars, n_quests) == (22, 31)
+    assert len(old) == 2 * 8 * n_chars + n_quests and len(new) == 2 * len(old)
+    assert {key(j) for j in old} <= {key(j) for j in new}   # rows of the smaller gate stay valid
     base = [{**j, "won": False, "outcome": 10.0} for j in new]
     # 20 extra wins, each +1 outcome: win z = 20 / sqrt(20)
     cand = [{**r, "won": i < 20, "outcome": r["outcome"] + (1.0 if i < 20 else 0.0)} for i, r in enumerate(base)]

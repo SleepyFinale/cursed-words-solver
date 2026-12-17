@@ -25,6 +25,13 @@ v4 appends two token columns (global width unchanged): ``hb_fav_stamp`` (the own
 right of Human Boy's Right Hand, which gets the extra triggers; ``hb_fav`` already marks the
 Left Hand's sticker) and ``sell_cost`` (log1p of what selling costs, padlocks only: their
 ``sell_value`` is 0). v3 rows read as "no favourite stamp, nothing costs money to sell".
+
+v5 (DLC, game v5.17) is the first layout frozen by name: ``data/game/rl_vocab.json`` holds the
+v4 columns and class ids in order and everything new is appended (``features.layout``), so v4
+rows are a prefix of v5 rows and older shards and checkpoints still load. New: the DLC items,
+characters, quests, tags and glyphs; tile flags (lowercase, forever, custom bag, required), dice
+and domino pips, zodiac element, wire shape; colour-cash prices and wallet (Beans 2); included
+archetypes; several quests at once.
 """
 
 from __future__ import annotations
@@ -38,15 +45,19 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from cursed_words_solver.engine.model import DICE_NUMBER, domino_values, zodiac_element
 from cursed_words_solver.sim.game import core as C
-from cursed_words_solver.sim.game.features import _counter, _vocab, item_descriptors
+from cursed_words_solver.sim.game import archetypes
+from cursed_words_solver.sim.game.challenges import active_challenges
+from cursed_words_solver.sim.game.features import _counter, _vocab, dlc_state, item_descriptors, layout, piggy_bank
 
 if TYPE_CHECKING:  # pragma: no cover
     from cursed_words_solver.sim.game.run import Game
 
-OBS_VERSION = 4
-LEGACY_GLOBAL = (208, 241, 256)   # n_global_features() of older layouts (v1, v2, v3), for model.upgrade_config
-LEGACY_TOKEN = (146, 206, 210)    # n_token_features() of v1, v2, v3
+OBS_VERSION = 5
+LEGACY_GLOBAL = (208, 241, 256, 256)   # n_global_features() of older layouts (v1 - v4), for model.upgrade_config
+LEGACY_TOKEN = (146, 206, 210, 212)    # n_token_features() of v1 - v4
+LEGACY_CLASSES = (321,)                # len(class_vocab()) up to v4
 
 PLAN_CLASSES = ("generator", "fits", "off", "neutral")   # v3 token columns pc:*
 V3_GLOBAL = LEGACY_GLOBAL[1] + 1 + 14   # v3 global width: v2 + target_set + target:{14 targets.PLANS}
@@ -71,16 +82,21 @@ QUEST_RULES: dict[str, frozenset[str]] = {
     "q_no_sell": frozenset({"Embargo"}),
     "q_sells_inert": frozenset({"PlayingFavourites"}),                     # only the favourites trigger on sell
     "q_grid_mod": frozenset({"RedLetterDay", "RedPepperDay", "EmptyGrid", "Sudoku", "CallOfTheVoid", "MunchTime",
-                             "SupplyAndDemand", "UpAndUp"}),
+                             "SupplyAndDemand", "UpAndUp", "CursedClubhouseChallenge", "DLCHumanBoyUnlock"}),
     "q_word_rule": frozenset({"Chromaphilia", "Chromaphobia", "Cursophobia", "UpAndUp", "SicilianDefense",
-                              "Lexographer"}),
+                              "Lexographer", "DLCHumanBoyUnlock"}),
     "q_score_rule": frozenset({"TwoWrongs", "Bullseye", "Lexographer", "TheBonesRound", "PlayingFavourites"}),
     "q_encounter_rule": frozenset({"DoNotPassGo", "Embargo", "MunchTime"}),
     "q_shop_rule": frozenset({"Antiphilatelist", "Masochist", "InTheBeginning", "DecisionParalysis", "SecretSanta",
-                              "Embargo", "PlayingFavourites"}),
+                              "Embargo", "PlayingFavourites", "DLCSandyUnlock", "DLCMegUnlock"}),
     "q_colour_swap": frozenset({"ColourSwap"}),
     "q_negative_score": frozenset({"TwoWrongs"}),
     "q_exact_target": frozenset({"Bullseye"}),
+    # v5 (appended)
+    "q_buy_or_lose": frozenset({"DLCSandyUnlock"}),                        # Prickly Customer
+    "q_prices_rise": frozenset({"DLCMegUnlock"}),                          # Bargain Hunter
+    "q_required_tiles": frozenset({"DLCHumanBoyUnlock"}),                  # Containment Protocol
+    "q_all_glitch": frozenset({"DLCBeansUnlock"}),                         # Oops All Glitch!
 }
 
 # probe encounters (``Prober``). Cost on full CWEnv episodes (champion, effort 0.05 cheap
@@ -120,14 +136,11 @@ def _ratio_feats(r: float) -> tuple[float, float]:
 
 @lru_cache(maxsize=1)
 def class_vocab() -> dict[str, int]:
-    """Item classes then boss classes; 0 is 'none' (tiles, words)."""
+    """Class ids: 0 is 'none' (tiles, words), then item and boss classes; the DLC items follow
+    the v4 bosses, so no id ever moves."""
     v = _vocab()
-    out = {"": 0}
-    for c in v["items"]:
-        out[c] = len(out)
-    for b in v["bosses"]:
-        out[f"boss:{b}"] = len(out)
-    return out
+    names = layout("classes", ["", *v["items"], *(f"boss:{b}" for b in v["bosses"])])
+    return {n: i for i, n in enumerate(names)}
 
 
 @lru_cache(maxsize=1)
@@ -136,6 +149,11 @@ def _dep_vocab() -> list[str]:
 
 
 # ------------------------------------------------------------------------- token layout
+
+
+V5_TILE_COLS = ("lowercase", "forever", "custom_bag", "required", "rotation", "dice_pips", "domino_low", "domino_high")
+ZODIAC_ELEMENT_COLS = ("water", "fire", "air", "earth")
+WIRE_SHAPES = {"╚": "L", "║": "I", "╦": "T"}
 
 
 @lru_cache(maxsize=1)
@@ -158,7 +176,18 @@ def token_columns() -> dict[str, int]:
     # v4: the stamp right of the Right Hand (Human Hands extra trigger); what selling costs
     # (padlocks: sell_value is 0 but selling takes ``sell_cost`` dollars)
     names += list(V4_TOKEN_COLS)
-    return {n: i for i, n in enumerate(names)}
+    # v5: DLC tiles; colour cash (a price is a list of colours, Normal = any)
+    names += list(V5_TILE_COLS) + [f"zodiac:{e}" for e in ZODIAC_ELEMENT_COLS] + [f"wire:{w}" for w in WIRE_SHAPES.values()]
+    names += ["colour_cost_n", "affordable_colours", "sell_colour_n", "colours_invested"]
+    names += [f"ccost:{t}" for t in v["types"]]
+    return {n: i for i, n in enumerate(layout("token", names))}
+
+
+@lru_cache(maxsize=1)
+def _descriptor_index() -> np.ndarray:
+    """Token column of each ``item_descriptors`` column (new descriptors are appended)."""
+    col = token_columns()
+    return np.array([col[f"d{i}"] for i in range(item_descriptors()[1].shape[1])], dtype=np.int64)
 
 
 def n_token_features() -> int:
@@ -200,7 +229,12 @@ def global_columns() -> dict[str, int]:
     from cursed_words_solver.rl.targets import PLANS
 
     names += ["target_set"] + [f"target:{p}" for p in PLANS]
-    return {n: i for i, n in enumerate(names)}
+    # v5: DLC run state
+    names += ["n_active_quests", "dlc_char", "colour_cash_mode", "colour_cash_n", "custom_bag_size",
+              "q_purchase_price", "q_required_n"]
+    names += [f"wallet:{t}" for t in v["types"]]
+    names += [f"archetype_included:{a}" for a in archetypes.ARCHETYPES]
+    return {n: i for i, n in enumerate(layout("global", names))}
 
 
 def n_global_features() -> int:
@@ -318,7 +352,8 @@ class Prober:
                 return None
             sig = build_signature(game)
             sig = (*sig[:2], money_bucket(p.money), *sig[3:],   # (character, crown, money, pin, ...)
-                   run.challenge.game_class if run.challenge is not None else "", tuple(run.available_colours))
+                   "+".join(c.game_class for c in active_challenges(run)), tuple(run.available_colours),
+                   tuple(getattr(p, "colour_cash", None) or ()))
             pp, n = self.rate(game, sig, stage, node)
             t_next = max(1.0, float(run.encounter_target(stage, node, p)))
             t_boss = max(1.0, float(run.encounter_target(stage, Node.BOSS, p)))
@@ -420,6 +455,26 @@ def _instance(tk: _Tokens, f: np.ndarray, it) -> None:
         put(f, f"idep:{t}", 1.0)
 
 
+def colour_price(p, offer, *, tile: bool = False) -> list[str] | None:
+    """What an offer costs in colours under Beans 2's colour cash (``ColourCost``; "normal" =
+    any colour), None when the run pays with money."""
+    if not getattr(p, "colour_cash_mode", False):
+        return None
+    if tile:
+        return [C.NORMAL]   # TileInStock.GetColourCost
+    return list(getattr(offer, "colour_cost", None) or ())
+
+
+def _put_colour_price(tk: _Tokens, f: np.ndarray, p, price: list[str]) -> None:
+    put = tk.put
+    put(f, "colour_cost_n", len(price) / 4.0)
+    ok = float(bool(p.can_afford_colours(price)))
+    put(f, "affordable_colours", ok)
+    put(f, "affordable", ok)
+    for c in set(price):
+        put(f, f"ccost:{c}", float(price.count(c)))
+
+
 def _item_token(tk: _Tokens, ttype: int, it, p, ref, *, slot: int = -1, cost: float | None = None,
                 stock=None) -> None:
     f = tk.add(ttype, it.game_class, ref)
@@ -428,7 +483,7 @@ def _item_token(tk: _Tokens, ttype: int, it, p, ref, *, slot: int = -1, cost: fl
     rows, D = item_descriptors()
     r = rows.get(it.game_class)
     if r is not None:
-        f[: D.shape[1]] = D[r]
+        f[_descriptor_index()] = D[r]
     put = tk.put
     if it.components:
         put(f, "level", it.level(0))
@@ -461,7 +516,14 @@ def _item_token(tk: _Tokens, ttype: int, it, p, ref, *, slot: int = -1, cost: fl
         put(f, f"rarity:{it.rarity}", 1.0)
     if cost is not None:
         put(f, "cost", _lg(cost))
-        put(f, "affordable", float(p.money >= cost))
+        colours = colour_price(p, stock)
+        if colours is None:
+            put(f, "affordable", float(p.money >= cost))
+        else:
+            _put_colour_price(tk, f, p, colours)
+    if getattr(p, "colour_cash_mode", False):
+        put(f, "sell_colour_n", len(getattr(it, "sell_colour_cost", None) or ()) / 4.0)
+        put(f, "colours_invested", len(getattr(it, "colours_invested", None) or ()) / 4.0)
     if stock is not None:
         put(f, "frozen", float(bool(stock.frozen)))
         put(f, "free", float(bool(stock.free)))
@@ -496,9 +558,36 @@ def _tile_token(tk: _Tokens, ttype: int, t, p, ref, price: float | None = None) 
         pass
     if price is not None:
         put(f, "tile_price", price / 5.0)
-        put(f, "affordable", float(p.money >= price))
+        colours = colour_price(p, None, tile=True)
+        if colours is None:
+            put(f, "affordable", float(p.money >= price))
+        else:
+            _put_colour_price(tk, f, p, colours)
     if t.item is not None:
         put(f, "level", t.item.level(0) if t.item.components else 1)
+    _dlc_tile(tk, f, t)
+
+
+def _dlc_tile(tk: _Tokens, f: np.ndarray, t) -> None:
+    """v5 tile columns. Flags are B2's ``core.Tile`` attributes (absent = plain tile)."""
+    put = tk.put
+    for flag in ("lowercase", "forever", "custom_bag", "required"):
+        if getattr(t, flag, False):
+            put(f, flag, 1.0)
+    rot = getattr(t, "rotation", 0)
+    if rot:
+        put(f, "rotation", (rot % 360) / 360.0)
+    sym = t.letter or ""
+    if t.glyph == "dice":
+        put(f, "dice_pips", DICE_NUMBER.get(sym, 0) / 6.0)
+    elif t.glyph == "domino":
+        lo, hi = domino_values(sym)
+        put(f, "domino_low", max(0, lo) / 6.0)
+        put(f, "domino_high", max(0, hi) / 6.0)
+    elif t.glyph == "zodiac":
+        put(f, f"zodiac:{zodiac_element(sym)}", 1.0)
+    elif t.glyph == "wire":
+        put(f, f"wire:{WIRE_SHAPES.get(sym[:1], '')}", 1.0)
 
 
 def _boss_token(tk: _Tokens, ttype: int, b, ref, floor: int, strength: tuple[float, float, float] | None = None) -> None:
@@ -736,10 +825,11 @@ def build_global(game: "Game", *, best: float = 0.0, second: float = 0.0, n_word
         put("shop_meg", float(bool(s.is_meg)))
     put("shop_actions", min(1.0, shop_actions / 20.0))
     put("phase_steps", min(1.0, phase_steps / 20.0))
-    put("log_piggy_bank", _lg(p.piggy_bank))
-    put("has_quest", float(run.challenge is not None))
-    if run.challenge is not None:
-        put(f"quest:{run.challenge.game_class}", 1.0)
+    put("log_piggy_bank", _lg(piggy_bank(p)))
+    quests = active_challenges(run)
+    put("has_quest", float(bool(quests)))
+    for ch in quests:
+        put(f"quest:{ch.game_class}", 1.0)
     put(f"char:{p.character}", 1.0)
     for c in run.available_colours:
         put(f"colour:{c}", 1.0)
@@ -774,16 +864,18 @@ def build_global(game: "Game", *, best: float = 0.0, second: float = 0.0, n_word
             put("last_grids_unused", last["unused"] / 5.0)
             put("last_cleared", float(last["cleared"]))
             put("last_words", last["n"] / 5.0)
-    ch = run.challenge
-    if ch is not None:
-        for name, quests in QUEST_RULES.items():
-            if ch.game_class in quests:
+    if quests:
+        active = {ch.game_class for ch in quests}
+        for name, classes in QUEST_RULES.items():
+            if active & classes:
                 put(name, 1.0)
-        put("q_elite", float(bool(ch.elite)))
-        put("q_forced_char", float(ch.character is not None))
-        put("q_start_items", len(ch.starting_items) / 3.0)
-        put("q_banned_now", len(ch.banned_bosses.get(stage - 1, ())) / 5.0)
-        put("q_banned_any", float(bool(ch.banned_bosses)))
+        put("q_elite", float(any(ch.elite for ch in quests)))
+        put("q_forced_char", float(any(ch.character is not None for ch in quests)))
+        put("q_start_items", sum(len(ch.starting_items) for ch in quests) / 3.0)
+        put("q_banned_now", len({b for ch in quests for b in ch.banned_bosses.get(stage - 1, ())}) / 5.0)
+        put("q_banned_any", float(any(ch.banned_bosses for ch in quests)))
+        put("q_purchase_price", max(ch.purchase_price for ch in quests) / 10.0)
+        put("q_required_n", max(len(ch.required_tiles) for ch in quests) / 5.0)
     # ---- v3
     target = _target(game)
     if target:
@@ -792,6 +884,18 @@ def build_global(game: "Game", *, best: float = 0.0, second: float = 0.0, n_word
         put("target_set", 1.0)
         for plan in parse(target):
             put(f"target:{plan}", 1.0)
+    # ---- v5
+    put("n_active_quests", len(quests) / 3.0)
+    for k, val in dlc_state(p).items():
+        kind, _, rest = k.partition(":")
+        if kind == "archetype":
+            put(f"archetype_included:{rest}", val)
+        elif k == "custom_bag_n":
+            put("custom_bag_size", val / 25.0)
+        elif kind == "wallet" or k == "colour_cash_n":
+            put(k, val / 5.0)
+        else:
+            put(k, val)
     return x
 
 

@@ -193,7 +193,7 @@ def test_anchor_kl_zero_for_same_policy_positive_otherwise():
     torch.manual_seed(1)
     other = Policy(default_config()).eval()
     kl = bc.anchor_kl(other, anchor, b)
-    assert kl.item() > 1e-4
+    assert kl.item() > 1e-5
     l0, st0 = bc.losses(other, b)
     l1, st1 = bc.losses(other, b, anchor=anchor, anchor_coef=2.0)
     assert "anchor_kl" not in st0

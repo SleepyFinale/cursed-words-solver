@@ -44,9 +44,9 @@ def _classes_by(plan: str, want: str) -> list[str]:
 
 
 def test_plans_and_parse():
-    assert set(T.PLANS) == set(P.BUILD_PLANS) and len(T.PLANS) == 14
-    assert T.PLANS[0] == "Red" and T.PLANS[-1] == "Colourless"
-    assert "Colourless" not in T.SAMPLE_PLANS and len(T.SAMPLE_PLANS) == 13
+    assert set(T.PLANS) == set(P.BUILD_PLANS) and len(T.PLANS) == 23
+    assert T.PLANS[0] == "Red" and T.PLANS[13] == "Colourless" and T.PLANS[14] == "Dice"   # 14 base, then DLC
+    assert "Colourless" not in T.SAMPLE_PLANS and len(T.SAMPLE_PLANS) == 22
     assert T.parse(T.FREE) == () and T.parse("Red") == ("Red",) and T.parse("Red+Blue") == ("Red", "Blue")
     with pytest.raises(ValueError):
         T.parse("Purple")
@@ -124,10 +124,11 @@ def test_get_set_target_and_clone():
 
 def test_obs_v3_widths_and_column_order():
     assert O.OBS_VERSION >= 3   # v4 appends token columns after these (test_rl_obs_hands)
-    assert O.n_global_features() == O.V3_GLOBAL == V2_G + 1 + len(T.PLANS)
-    assert O.n_token_features() - len(O.V4_TOKEN_COLS) == O.V3_TOKEN == V2_T + 4
+    base = T.PLANS[:14]   # the DLC plans' columns come with v5
+    assert O.LEGACY_GLOBAL[2] == O.V3_GLOBAL == V2_G + 1 + len(base)
+    assert O.LEGACY_TOKEN[3] - len(O.V4_TOKEN_COLS) == O.V3_TOKEN == V2_T + 4
     g = list(O.global_columns())
-    assert g[V2_G:] == ["target_set"] + [f"target:{p}" for p in T.PLANS]
+    assert g[V2_G:O.V3_GLOBAL] == ["target_set"] + [f"target:{p}" for p in base]
     assert list(O.token_columns())[V2_T:O.V3_TOKEN] == ["pc:generator", "pc:fits", "pc:off", "pc:neutral"]
 
 
@@ -136,12 +137,15 @@ def test_free_obs_matches_prefix_and_is_zero_beyond():
     assert np.array_equal(free.glob[:V2_G], red.glob[:V2_G])
     assert np.array_equal(free.tok_feat[:, :V2_T], red.tok_feat[:, :V2_T])
     assert np.array_equal(free.tok_type, red.tok_type) and np.array_equal(free.tok_cls, red.tok_cls)
-    assert not free.glob[V2_G:].any() and not free.tok_feat[:, V2_T:].any()
     col = O.global_columns()
-    on = {n for n, i in col.items() if i >= V2_G and red.glob[i]}
+    tg = [i for n, i in col.items() if n == "target_set" or n.startswith("target:")]
+    assert not free.glob[tg].any() and not free.tok_feat[:, V2_T:O.V3_TOKEN].any()
+    rest = np.setdiff1d(np.arange(len(col)), tg)
+    assert np.array_equal(free.glob[rest], red.glob[rest])
+    on = {n for n, i in col.items() if i in tg and red.glob[i]}
     assert on == {"target_set", "target:Red", "target:Blue"}
     single = O.observe(_game("Cards"))
-    assert {n for n, i in col.items() if i >= V2_G and single.glob[i]} == {"target_set", "target:Cards"}
+    assert {n for n, i in col.items() if i in tg and single.glob[i]} == {"target_set", "target:Cards"}
 
 
 def test_pc_columns_on_owned_item():
@@ -174,7 +178,7 @@ def test_pc_columns_on_owned_item():
     assert T.on_plan_count(g, "Red") >= 1 and T.off_plan_count(g, "Red") >= 1
     assert T.on_plan_count(g, T.FREE) == 0 == T.off_plan_count(g, T.FREE)
     T.set_target(g, "")
-    assert not O.observe(g).tok_feat[:, V2_T:].any()
+    assert not O.observe(g).tok_feat[:, V2_T:O.V3_TOKEN].any()
 
 
 # ------------------------------------------------------------------------- model widening

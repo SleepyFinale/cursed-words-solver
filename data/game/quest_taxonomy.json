@@ -1,7 +1,7 @@
 {
   "_meta": {
     "source": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cursed Words\\Cursed Words_Data\\Managed\\Assembly-CSharp.dll",
-    "count": 26
+    "count": 31
   },
   "quests": {
     "antiphilatelist": {
@@ -40,6 +40,12 @@
       "elite_quest": false,
       "effect_class": "board_gen"
     },
+    "cursedclubhousechallenge": {
+      "game_class": "CursedClubhouseChallenge",
+      "wiki_name": "Key To The Basement",
+      "elite_quest": false,
+      "effect_class": "board_gen"
+    },
     "cursophobia": {
       "game_class": "Cursophobia",
       "wiki_name": "Cursophobia",
@@ -49,6 +55,30 @@
     "decisionparalysis": {
       "game_class": "DecisionParalysis",
       "wiki_name": "Shelf Life",
+      "elite_quest": false,
+      "effect_class": "shop_only"
+    },
+    "dlcbeansunlock": {
+      "game_class": "DLCBeansUnlock",
+      "wiki_name": "Oops All Glitch!",
+      "elite_quest": false,
+      "effect_class": "board_gen"
+    },
+    "dlchumanboyunlock": {
+      "game_class": "DLCHumanBoyUnlock",
+      "wiki_name": "Containment Protocol",
+      "elite_quest": false,
+      "effect_class": "search_filter"
+    },
+    "dlcmegunlock": {
+      "game_class": "DLCMegUnlock",
+      "wiki_name": "Bargain Hunter",
+      "elite_quest": false,
+      "effect_class": "shop_only"
+    },
+    "dlcsandyunlock": {
+      "game_class": "DLCSandyUnlock",
+      "wiki_name": "Prickly Customer",
       "elite_quest": false,
       "effect_class": "shop_only"
     },

@@ -45,15 +45,15 @@ def _tok(obs, ref):
 
 
 def test_v4_widths_and_legacy():
-    assert O.OBS_VERSION == 4
+    assert O.OBS_VERSION >= 4   # v5 appends after these (test_dlc_setup)
     cols = list(O.token_columns())
-    assert O.n_token_features() == O.V4_TOKEN == V3_T + 2 == O.V3_TOKEN + 2
-    assert cols[V3_T:] == ["hb_fav_stamp", "sell_cost"]
-    assert O.n_global_features() == V3_G == O.V3_GLOBAL   # global layout unchanged in v4
+    assert O.LEGACY_TOKEN[3] == O.V4_TOKEN == V3_T + 2 == O.V3_TOKEN + 2
+    assert cols[V3_T:O.V4_TOKEN] == ["hb_fav_stamp", "sell_cost"]
+    assert O.LEGACY_GLOBAL[3] == V3_G == O.V3_GLOBAL   # global layout unchanged in v4
     acols = list(A.action_columns())
-    assert len(acols) == A.n_action_features() == V3_A + 16
+    assert A.LEGACY_ACTION[1] == V3_A + 16 and len(acols) == A.n_action_features()
     assert acols[V3_A:V3_A + 4] == ["mv_d_levels", "mv_d_counters", "mv_d_sell_value", "mv_d_valid"]
-    assert A.LEGACY_ACTION_BY_OBS == {1: 38, 2: 38, 3: 38}
+    assert A.LEGACY_ACTION_BY_OBS == {1: 38, 2: 38, 3: 38, 4: 54}
     cfg = upgrade_config(ModelConfig(**{**default_config().__dict__, "n_global": V3_G, "n_tok_feat": V3_T,
                                         "n_act_feat": V3_A}))
     assert (cfg.n_global, cfg.n_tok_feat, cfg.n_act_feat) == (O.n_global_features(), O.n_token_features(),

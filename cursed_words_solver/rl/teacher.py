@@ -37,7 +37,10 @@ import numpy as np
 from cursed_words_solver.rl import store
 
 CHARS = ("BonesTheDog", "HayleyBayles", "NathaServo", "NinaNix", "Octacles", "PrismaticBean", "SamGambit",
-         "SandySaguaro", "SockHead", "Spike", "WetDennis")
+         "SandySaguaro", "SockHead", "Spike", "WetDennis",
+         # DLC (appended: the eval seeds of the first 11 stay put)
+         "BonesTheDog2", "HayleyBayles2", "NathaServo2", "NinaNix2", "Octacles2", "PrismaticBean2", "SamGambit2",
+         "SandySaguaro2", "SockHead2", "Spike2", "WetDennis2")
 FIRST_SEED = 30_000_000
 FIRST_SEED2 = 31_000_000          # themed (target-build) jobs
 THEMED_CROWNS = tuple(range(8))   # crowns 0-7 (8 is not playable)

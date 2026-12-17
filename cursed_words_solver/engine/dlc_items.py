@@ -19,7 +19,7 @@ import numpy as np
 
 from cursed_words_solver.engine import dlc_rules as R
 from cursed_words_solver.engine import packet as P
-from cursed_words_solver.engine.items import _mult, _add, _tadd, _tmul, submission, tile, word
+from cursed_words_solver.engine.items import _mult, _add, _tadd, _tmul, rng_range, submission, tile, word
 from cursed_words_solver.engine.model import (
     G_BRACKET,
     G_DICE,
@@ -128,12 +128,26 @@ def _wrapping(ctx: Ctx, tiles) -> bool:
 # ------------------------------------------------------------------ dice
 
 
-def _chance(ctx: Ctx, k: float, sides: int) -> float:
-    """P(``Random.Range(1, sides + 1) <= k``): sampled with ``ctx.rng``, else exact."""
+# Classes whose scoring draws ``UnityEngine.Random`` in a way ``ctx.rng`` samples.
+RNG_CLASSES = frozenset({
+    "BadmintonRacket", "BettingSlip", "Casino", "CricketBat", "HoleInOne", "WheelOfFortune", "ErrorItem",
+})
+
+
+def _chance(ctx: Ctx, k: float, sides: int, step: Step | None = None) -> float:
+    """P(``Random.Range(1, sides + 1) <= k``): sampled with ``ctx.rng``, else exact.
+
+    The simulator's ``Rng`` (it has ``range``) draws for every roll, as the game does, even
+    when the outcome is certain, and the roll is recorded in ``step.dice_rolls``."""
     p = min(max(math.floor(k), 0), sides) / sides
     if 0.0 < p < 1.0:
         ctx.nondeterministic = True
     rng = getattr(ctx, "rng", None)
+    if rng is not None and hasattr(rng, "range"):
+        roll = rng.range(1, sides + 1)
+        if step is not None:
+            step.dice_rolls += (roll,)
+        return 1.0 if roll <= k else 0.0
     if rng is not None and 0.0 < p < 1.0:
         return 1.0 if rng.randint(1, sides) <= k else 0.0
     return p
@@ -225,6 +239,7 @@ def _audio_mixer(inst, step, ctx):
     n = sum(1 for t in ctx.tiles if t.glyph == G_LETTER and t.letter in ("d", "o", "m", "i", "n"))
     if n > 0:
         _add_consumables(step, n)
+        step.rack_ops += (("domino",),) * n
 
 
 @word("Baby")
@@ -236,26 +251,41 @@ def _baby(inst, step, ctx):
 @word("BettingSlip")
 def _betting_slip(inst, step, ctx):
     if ctx.tiles:
-        _mult_p(step, inst.var(), _chance(ctx, _dice_total(ctx.tiles), 20))
+        _mult_p(step, inst.var(), _chance(ctx, _dice_total(ctx.tiles), 20, step))
 
 
 @word("Casino")
 def _casino(inst, step, ctx):
     if any(t.glyph == G_DICE for t in ctx.tiles):
-        _money_p(step, 2, _chance(ctx, _dice_total(ctx.tiles), 20))
+        _money_p(step, 2, _chance(ctx, _dice_total(ctx.tiles), 20, step))
 
 
 @word("HoleInOne")
 def _hole_in_one(inst, step, ctx):
     if any(t.glyph == G_DICE for t in ctx.tiles):
-        _mult_p(step, 1000, _chance(ctx, _dice_total(ctx.tiles), 100))
+        _mult_p(step, 1000, _chance(ctx, _dice_total(ctx.tiles), 100, step))
 
 
 @word("WheelOfFortune")
 def _wheel_of_fortune(inst, step, ctx):
     # Only breaks itself / upgrades a random sticker afterwards: no score this submit.
-    if not _fld(inst, "Broken", False) and any(t.glyph == G_DICE for t in ctx.tiles):
-        ctx.nondeterministic = True
+    if _fld(inst, "Broken", False) or not any(t.glyph == G_DICE for t in ctx.tiles):
+        return
+    ctx.nondeterministic = True
+    rng = ctx.rng
+    if rng is None:
+        return
+    roll = rng_range(rng, 1, 101)
+    step.dice_rolls += (roll,)
+    chance = _int(_fld(inst, "BreakChance", 1), 1)
+    if roll <= chance:
+        _setf(inst, "Broken", True)
+    if _dice_total(ctx.tiles) < roll:
+        return
+    stickers = [s for s in ctx.stickers if s is not None and s.cls != "LeftHumanHand"]
+    if stickers:
+        _setf(inst, "BreakChance", chance + 1)
+        step.upgrade_class = stickers[rng_range(rng, 0, len(stickers))].cls
 
 
 @word("Chains")
@@ -811,22 +841,22 @@ def _zoologist(inst, step, ctx):
 # ------------------------------------------------------------------ tile hooks
 
 
-def _dice_tile_roll(ctx: Ctx, t: ETile, sides: int) -> float:
-    return _chance(ctx, t.dice_number(), sides)
+def _dice_tile_roll(ctx: Ctx, t: ETile, sides: int, step: Step | None = None) -> float:
+    return _chance(ctx, t.dice_number(), sides, step)
 
 
 @tile("BadmintonRacket")
 def _badminton(inst, step, i, ctx):
     t = ctx.tiles[i]
     if t.glyph == G_DICE:
-        _tmul_p(step, i, inst.var(), _dice_tile_roll(ctx, t, 10))
+        _tmul_p(step, i, inst.var(), _dice_tile_roll(ctx, t, 10, step))
 
 
 @tile("CricketBat")
 def _cricket_bat(inst, step, i, ctx):
     t = ctx.tiles[i]
     if t.glyph == G_DICE:
-        _tadd_p(step, i, inst.var(), _dice_tile_roll(ctx, t, 6))
+        _tadd_p(step, i, inst.var(), _dice_tile_roll(ctx, t, 6, step))
 
 
 @tile("Butterfly")
@@ -1176,6 +1206,7 @@ def _zap(inst, step, ctx):
 def _selfie(inst, step, ctx):
     if ctx.tiles and wire_connected(ctx, ctx.tiles):
         _add_consumables(step, 2)
+        step.rack_ops += (("copy", ctx.tiles[0].idx), ("copy", ctx.tiles[-1].idx))
 
 
 @submission("DeadBattery")

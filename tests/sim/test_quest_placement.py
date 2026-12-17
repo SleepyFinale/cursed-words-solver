@@ -216,8 +216,8 @@ def test_microphone_item_names_are_offered(tmp_path):
     c = Candidates(wl, dictionary=WordDictionary(wl), effort=0.05)
     g = _game("InTheBeginning", wl, character="NathaServo")
     assert g.player.unpacked_of("Microphone")
-    for t, ch in zip(g.encounter.grid.tiles[:4], "fans"):
-        t.set_letter(ch)
+    for i, t in enumerate(g.encounter.grid.tiles):
+        t.set_letter("fans"[i] if i < 4 else "z")   # Fan is the only item the board can spell
     opts = c.words(g, 1)
     named = [o for o in opts if o.grants_item]
     assert named and named[0].word == "fan" and named[0].grants_item == "Fan"

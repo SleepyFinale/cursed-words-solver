@@ -42,6 +42,12 @@ _EFFECT_BY_CLASS: dict[str, str] = {
     "InTheBeginning": "shop_only",
     "DoNotPassGo": "shop_only",
     "Embargo": "shop_only",
+    # DLC
+    "CursedClubhouseChallenge": "board_gen",
+    "DLCSandyUnlock": "shop_only",
+    "DLCMegUnlock": "shop_only",
+    "DLCHumanBoyUnlock": "search_filter",
+    "DLCBeansUnlock": "board_gen",
 }
 
 PS = r"""

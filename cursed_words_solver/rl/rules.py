@@ -248,7 +248,7 @@ def _search_fn(game, value, rounds: int, min_gain: float, info: dict | None,
     over light clones ``g`` of ``game`` with the drags made. ``relevant``: (row, slot) of the items
     whose relations count (others are treated as nothing: drags that only change what a hand
     points at among them are skipped); None = all."""
-    from cursed_words_solver.sim.game.agent import clone
+    from cursed_words_solver.sim.game.agent import restore, snapshot
 
     p = game.player
     rows = _rows(p)
@@ -266,6 +266,7 @@ def _search_fn(game, value, rounds: int, min_gain: float, info: dict | None,
     for _ in range(max(0, int(rounds))):
         rel = _rel(*cur, cls, relevant)
         best = None
+        snap = None   # cur_g pickled once per round: each drag restores a light clone of it
         for kind in rows:
             order = cur[0] if kind == "sticker" else cur[1]
             for src in range(5):
@@ -279,7 +280,9 @@ def _search_fn(game, value, rounds: int, min_gain: float, info: dict | None,
                     if nxt in seen or _rel(*nxt, cls, relevant) == rel:
                         continue
                     seen.add(nxt)
-                    g = clone(cur_g, light=True)   # a reorder draws no randomness
+                    if snap is None:
+                        snap = snapshot(cur_g, light=True)
+                    g = restore(snap)   # = clone(cur_g, light=True); a reorder draws no randomness
                     if not g.move(kind, src, dst):
                         continue
                     v = value(g)

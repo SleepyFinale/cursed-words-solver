@@ -1,7 +1,7 @@
 {
   "_meta": {
     "source": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Cursed Words\\Cursed Words_Data\\Managed\\Assembly-CSharp.dll",
-    "count": 300
+    "count": 520
   },
   "subclasses": [
     {
@@ -60,9 +60,32 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Alien",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild",
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator",
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild",
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Ambulance",
       "overrides": [
-        "ApplyTileBonus"
+        "ApplyWordBonus"
       ],
       "tags": [
         "VoidBuild"
@@ -96,6 +119,24 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "AntiqueClock",
+      "overrides": [],
+      "tags": [
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -165,6 +206,49 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Astronaut",
+      "overrides": [],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "AudioMixerItem",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ConsumableBuild",
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Automobile",
       "overrides": [],
       "tags": [
@@ -211,6 +295,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Baby",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [
+        "LowerCaseGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "BabyBottle",
       "overrides": [
         "ApplyWordBonus"
@@ -251,6 +355,68 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BactrianCamel",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BadmintonRacket",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bagel",
+      "overrides": [],
+      "tags": [
+        "WobblyBuild",
+        "WobblyGenerator",
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "WobblyGenerator",
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -330,6 +496,50 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Basket",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bat",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersGenerator",
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "BeamMeUp",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -390,6 +600,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "BettingSlip",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Bicycle",
       "overrides": [
         "ApplyStartOfGridEffect",
@@ -430,6 +660,46 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bin",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "CurseBuild",
+        "CurseGenerator",
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "WobblyBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CurseBuild",
+        "CurseGenerator",
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bingo",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -578,6 +848,240 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "BoonOfTheAxolotl",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheBadger",
+      "overrides": [],
+      "tags": [
+        "CashBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheBat",
+      "overrides": [
+        "ApplyTileBonus",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Tech",
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheBison",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheCapybara",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheCobra",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ChessBuild",
+        "BlankBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ChessBuild",
+        "BlankBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheFox",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "CashBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheHyena",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "CashBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheMorayEel",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheWhale",
+      "overrides": [],
+      "tags": [
+        "CashBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BoonOfTheYetiCrab",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bouquet",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BowlAndSpoon",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Brain",
       "overrides": [
         "ApplyWordBonus"
@@ -610,6 +1114,26 @@
       ],
       "function_tags": [
         "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Bride",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -654,6 +1178,30 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Bubbles",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Bucket",
       "overrides": [
         "ApplyStartOfGridEffect",
@@ -688,6 +1236,30 @@
       ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "BulletTrain",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -770,6 +1342,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Butterfly",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "CableCar",
       "overrides": [],
       "tags": [
@@ -795,16 +1387,16 @@
       "tags": [
         "CashBuild",
         "VoidBuild",
-        "CashGenerator"
-      ],
-      "dependency_tags": [
+        "CashGenerator",
         "VoidGenerator"
       ],
+      "dependency_tags": [],
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
         "CashBuild",
         "VoidBuild",
-        "CashGenerator"
+        "CashGenerator",
+        "VoidGenerator"
       ],
       "function_tags": [
         "Scatterer"
@@ -909,6 +1501,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Casino",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Castle",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -945,6 +1557,52 @@
       ],
       "function_tags": [
         "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Chains",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild",
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator",
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild",
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Chameleon",
+      "overrides": [],
+      "tags": [
+        "RainbowBuild",
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "BlueGenerator",
+        "RedGenerator",
+        "ShinyGenerator",
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild",
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1092,6 +1750,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "ChickenFoot",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Chips",
       "overrides": [
         "ApplyWordBonus"
@@ -1132,6 +1810,28 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Chopsticks",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "CurseBuild",
+        "CurseGenerator",
+        "WireBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CurseBuild",
+        "CurseGenerator",
+        "WireBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "ChristmasTree",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -1146,6 +1846,29 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Cigarette",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersGenerator",
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1193,6 +1916,30 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Clown",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Cocktail",
       "overrides": [
         "ApplyTileBonus"
@@ -1233,6 +1980,53 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Comet",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Compass",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "ConfettiItem",
       "overrides": [
         "ApplyWordBonus"
@@ -1252,6 +2046,91 @@
       ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Conifer",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "ConsumableBuild",
+        "ConsumableGenerator",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "ConsumableGenerator",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Cookie",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Coral",
+      "overrides": [],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Crayon",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1290,6 +2169,87 @@
       ],
       "function_tags": [
         "GenericAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "CreepyCrawly",
+      "overrides": [],
+      "tags": [
+        "VoidBuild",
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "VoidBuild",
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "CremeCaramel",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "CricketBat",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "CrossedFlags",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1434,7 +2394,7 @@
     {
       "name": "Dartboard",
       "overrides": [
-        "ApplyTileBonus",
+        "ApplyWordBonus",
         "ApplyStartOfGridEffect"
       ],
       "tags": [],
@@ -1443,6 +2403,26 @@
       "shop_advice_tags": [],
       "function_tags": [
         "GenericAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "DeadBattery",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1485,6 +2465,24 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "DepartmentStore",
+      "overrides": [],
+      "tags": [
+        "ConsumableBuild",
+        "ConsumableGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "ConsumableGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Departures",
       "overrides": [
         "ApplyWordBonus"
@@ -1495,6 +2493,45 @@
       "shop_advice_tags": [],
       "function_tags": [
         "GenericAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "DesertIsland",
+      "overrides": [
+        "ApplyWordBonus",
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Diplodocus",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1524,6 +2561,94 @@
         "RedBuild"
       ],
       "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "DNDPlayer",
+      "overrides": [],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Dodo",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "CurrencyGenerator",
+        "CashBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CurrencyGenerator",
+        "CashBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Dolphin",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "DoubleVision",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
         "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
@@ -1581,6 +2706,33 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Dracula",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Dragon",
       "overrides": [],
       "tags": [
@@ -1593,6 +2745,57 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "DropOfBlood",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Duck",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "GenericAdditive"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1712,6 +2915,81 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Electrician",
+      "overrides": [],
+      "tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "ElectricPlug",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Elephant",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "function_tags": [
+        "Tech",
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Elevator",
+      "overrides": [],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "EmptyJar",
       "overrides": [
         "ApplyWordBonus"
@@ -1720,6 +2998,26 @@
       "dependency_tags": [],
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "EmptyPlate",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "VoidBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "VoidBuild",
+        "NegativeNumbersBuild"
+      ],
       "function_tags": [
         "GenericMultiplier"
       ],
@@ -1771,6 +3069,75 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "EurekaLemon",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DiceBuild",
+        "DominoGenerator",
+        "DiceGenerator"
+      ],
+      "dependency_tags": [
+        "DominoGenerator",
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DiceBuild",
+        "DominoGenerator",
+        "DiceGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "EvilMonkey",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "dependency_tags": [
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "function_tags": [],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Eyes",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -1854,6 +3221,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "FigureEightKnot",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "FilingCabinet",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -1872,6 +3259,28 @@
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
         "RainbowBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "FingersCrossed",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
         "ScatteredItemsBuild",
         "ItemScatterer"
       ],
@@ -1959,15 +3368,35 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Flashlight",
+      "overrides": [],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "FlashyFountainPen",
       "overrides": [
         "ApplyStartOfGridEffect",
         "ApplyWordBonus"
       ],
-      "tags": [],
+      "tags": [
+        "RainbowBuild"
+      ],
       "dependency_tags": [],
       "shop_advice_additional_tags": [],
-      "shop_advice_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
       "function_tags": [
         "Scatterer"
       ],
@@ -1997,6 +3426,28 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "FlipFlop",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "FoodPoisoning",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2011,6 +3462,30 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Football",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "VoidBuild",
+        "VoidGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -2139,6 +3614,65 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Frisbee",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "FrostBite",
+      "overrides": [
+        "ApplyWordBonus",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "FuelPump",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "FullBattery",
       "overrides": [
         "ApplyWordBonus"
@@ -2222,6 +3756,29 @@
       "function_tags": [
         "Scatterer"
       ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Garlic",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "dependency_tags": [
+        "WobblyGenerator",
+        "HyperCursedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "function_tags": [],
       "blacklisted_from_shop_recommendations": false
     },
     {
@@ -2325,6 +3882,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Gloves",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "GoFish",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2353,10 +3930,27 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
-      "name": "GoldenRecord",
+      "name": "GoldenEagle",
       "overrides": [
-        "ApplyWordBonus"
+        "ApplyStartOfGridEffect"
       ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "GoldenRecord",
+      "overrides": [],
       "tags": [
         "ConsumableBuild"
       ],
@@ -2413,6 +4007,45 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "GoldStar",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Goose",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Gorilla",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2451,6 +4084,24 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Hamburger",
+      "overrides": [],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "HamSandwich",
       "overrides": [
         "ApplyWordBonus"
@@ -2485,6 +4136,25 @@
       ],
       "function_tags": [
         "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Handbag",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -2560,6 +4230,28 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Headphones",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "HeadTrauma",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2610,6 +4302,24 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Helicopter",
+      "overrides": [],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "HiVisJacket",
       "overrides": [
         "ApplyWordBonus"
@@ -2630,6 +4340,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "HoleInOne",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Honeypot",
       "overrides": [],
       "tags": [],
@@ -2638,6 +4368,72 @@
       "shop_advice_tags": [],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Horoscope",
+      "overrides": [
+        "ApplyWordBonus",
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "HoroscopeWriter",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild",
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild",
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "HotDog",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -2702,6 +4498,63 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Hyacinth",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "IceCube",
+      "overrides": [
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": true
+    },
+    {
+      "name": "IceSkate",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersGenerator",
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "IDCard",
       "overrides": [],
       "tags": [],
@@ -2710,6 +4563,25 @@
       "shop_advice_tags": [],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "InfiniteLoop",
+      "overrides": [
+        "ApplyTileBonus",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ConsumableBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -2841,6 +4713,42 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Joystick",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Juggler",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator",
+        "ConsumableBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator",
+        "ConsumableBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "JuiceBox",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2895,6 +4803,25 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Karategi",
+      "overrides": [
+        "ApplyWordBonus",
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Kimono",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -2935,6 +4862,29 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Koala",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "VoidGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "KokeshiDolls",
       "overrides": [],
       "tags": [
@@ -2964,6 +4914,26 @@
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
         "NumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Ladder",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
       ],
       "function_tags": [
         "SpecificMultiplier"
@@ -3031,6 +5001,45 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "LifeBelt",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "LightBulb",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "function_tags": [],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Limnophila",
       "overrides": [
         "ApplyWordBonus"
@@ -3065,6 +5074,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "LiterarySaga",
+      "overrides": [
+        "ApplyItemToScore"
+      ],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [
+        "LowerCaseGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Lollipop",
       "overrides": [
         "ApplyWordBonus"
@@ -3083,16 +5112,48 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Lotus",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "LuckyDice",
       "overrides": [
         "ApplyWordBonus",
         "ApplyStartOfGridEffect"
       ],
-      "tags": [],
-      "dependency_tags": [],
+      "tags": [
+        "NumbersBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "DiceGenerator"
+      ],
       "shop_advice_additional_tags": [],
-      "shop_advice_tags": [],
-      "function_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
       "blacklisted_from_shop_recommendations": false
     },
     {
@@ -3116,6 +5177,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "LucrativeInvestment",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "LuffingJibCrane",
       "overrides": [],
       "tags": [
@@ -3125,6 +5206,46 @@
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
         "ConsumableBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Mage",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MagicBeans",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild"
       ],
       "function_tags": [
         "SpecificAdditive"
@@ -3199,6 +5320,28 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "MagnifyingGlass",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "MahjongRedDragon",
       "overrides": [
         "ApplyTileBonus",
@@ -3219,6 +5362,44 @@
       "function_tags": [
         "Scatterer",
         "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Mammoth",
+      "overrides": [],
+      "tags": [
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "ManInTheMoon",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -3288,6 +5469,123 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Matcha",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Medallion",
+      "overrides": [
+        "ApplyWordBonus",
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Meditator",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Megaphone",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Mermaid",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "WobblyBuild"
+      ],
+      "dependency_tags": [
+        "WobblyGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MexicanTrain",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator",
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -3448,6 +5746,119 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "MolluscShell",
+      "overrides": [],
+      "tags": [
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MoneyAutomobile",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MoonCake",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "CashBuild",
+        "CashGenerator",
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild",
+        "CashGenerator",
+        "WobblyBuild",
+        "WobblyGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MoonRock",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Motorcycle",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "MouseTrap",
+      "overrides": [],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "MovieCamera",
       "overrides": [
         "ApplyWordBonus"
@@ -3566,6 +5977,60 @@
       "blacklisted_from_shop_recommendations": true
     },
     {
+      "name": "NatH1",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "NationalPark",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "NaughtyList",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Neapolitan",
       "overrides": [
         "ApplyWordBonus"
@@ -3608,6 +6073,28 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "NestingDolls",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "NewEruptingVolcano",
       "overrides": [
         "ApplyWordBonus"
@@ -3644,6 +6131,49 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "NightLife",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator",
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "NoEntrySign",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "NorthernCardinal",
       "overrides": [],
       "tags": [
@@ -3656,6 +6186,26 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "NorthWind",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -3743,6 +6293,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "NutAndBolt",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Oden",
       "overrides": [
         "ApplyWordBonus"
@@ -3779,6 +6349,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "OilDrum",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "ShinyBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "ShinyBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Onigiri",
       "overrides": [
         "ApplyWordBonus"
@@ -3793,6 +6383,26 @@
       ],
       "function_tags": [
         "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Orangutan",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -3829,6 +6439,47 @@
       "dependency_tags": [],
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Owl",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Paintbrush",
+      "overrides": [
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [
+        "ConsumableBuild",
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ConsumableGenerator",
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "ForeverTileBuild"
+      ],
       "function_tags": [
         "Tech"
       ],
@@ -3920,6 +6571,30 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "PartyTime",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BlueGenerator",
+        "RedGenerator",
+        "VoidGenerator",
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BlueGenerator",
+        "RedGenerator",
+        "VoidGenerator",
+        "RainbowBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Peacock",
       "overrides": [
         "ApplyWordBonus"
@@ -3936,6 +6611,26 @@
       ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Peanuts",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4006,6 +6701,27 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Phoenix",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "function_tags": [
+        "Tech",
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "PieceOfCake",
       "overrides": [],
       "tags": [
@@ -4018,6 +6734,26 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PieceOfString",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4082,6 +6818,98 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Placebo",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Platform6",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PlummetingAnchor",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BlueBuild",
+        "BlueGenerator",
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BlueBuild",
+        "BlueGenerator",
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Plunger",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NumbersBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Pneumonia",
       "overrides": [
         "ApplyWordBonus"
@@ -4136,6 +6964,67 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "PolarBear",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Popcorn",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PopStar",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild",
+        "CashBuild",
+        "CashGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild",
+        "CashBuild",
+        "CashGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "PostalHorn",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -4160,12 +7049,124 @@
       "overrides": [
         "ApplyWordBonus"
       ],
-      "tags": [],
+      "tags": [
+        "LowerCaseBuild"
+      ],
       "dependency_tags": [],
       "shop_advice_additional_tags": [],
-      "shop_advice_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PostOffice",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PowerOfFriendship",
+      "overrides": [],
+      "tags": [
+        "WireBuild",
+        "BlueBuild",
+        "VoidBuild",
+        "RedBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator",
+        "BlueGenerator",
+        "VoidGenerator",
+        "RedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "BlueBuild",
+        "VoidBuild",
+        "RedBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PowerOfLove",
+      "overrides": [],
+      "tags": [
+        "WireBuild",
+        "CurseBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator",
+        "CurseGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "CurseBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PrayerBeads",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Pretzel",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4188,6 +7189,64 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "PrismaticCrystal",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RainbowBuild"
+      ],
+      "function_tags": [],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Programmer",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ConsumableBuild",
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "BracketsBuild",
+        "BracketsGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Quatrefoil",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4231,14 +7290,17 @@
         "ApplyTileBonus"
       ],
       "tags": [
-        "VoidBuild"
+        "VoidBuild",
+        "NegativeNumbersBuild"
       ],
       "dependency_tags": [
-        "VoidGenerator"
+        "VoidGenerator",
+        "NegativeNumbersGenerator"
       ],
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
-        "VoidBuild"
+        "VoidBuild",
+        "NegativeNumbersBuild"
       ],
       "function_tags": [
         "SpecificMultiplier"
@@ -4266,6 +7328,47 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "RaceCar",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Racehorse",
+      "overrides": [
+        "ApplyWordBonus",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Radio",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -4284,6 +7387,26 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "RailwayTrack",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4345,6 +7468,44 @@
       "shop_advice_tags": [],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Raven",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Razor",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4464,6 +7625,46 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "RockClimber",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Rocket",
+      "overrides": [],
+      "tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Rollercoaster",
       "overrides": [],
       "tags": [],
@@ -4540,6 +7741,22 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Rosette",
+      "overrides": [],
+      "tags": [
+        "CashBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Ruler",
       "overrides": [
         "ApplyWordBonus"
@@ -4553,6 +7770,26 @@
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [
         "ChessBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SafetyGoggles",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
       ],
       "function_tags": [
         "SpecificMultiplier"
@@ -4579,6 +7816,62 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "SaltShaker",
+      "overrides": [],
+      "tags": [],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Satellite",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Saw",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Saxophone",
       "overrides": [],
       "tags": [
@@ -4593,6 +7886,54 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "ScaredToLook",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Scientist",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "VoidBuild",
+        "VoidGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NumbersGenerator",
+        "VoidBuild",
+        "VoidGenerator",
+        "NegativeNumbersBuild",
+        "NegativeNumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4613,6 +7954,50 @@
       ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Screwdriver",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild",
+        "WireGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild",
+        "WireGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Selfie",
+      "overrides": [],
+      "tags": [
+        "ConsumableBuild",
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "WireBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4675,6 +8060,70 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "ShootingStar",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "ShoshinshaMark",
+      "overrides": [],
+      "tags": [
+        "WobblyBuild",
+        "WobblyGenerator",
+        "CurseBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WobblyBuild",
+        "WobblyGenerator",
+        "CurseBuild"
+      ],
+      "function_tags": [
+        "Tech",
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Shrugger",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "SignalReceiver",
       "overrides": [],
       "tags": [
@@ -4703,6 +8152,115 @@
       "shop_advice_tags": [],
       "function_tags": [
         "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SilverLining",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ShinyBuild",
+        "NumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ShinyBuild",
+        "NumbersBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SkiBoots",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "BlueBuild",
+        "BlueGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SkullAndCrossbones",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Skunk",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Sloth",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4784,6 +8342,24 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "SmoothJazz",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Snail",
       "overrides": [],
       "tags": [],
@@ -4818,6 +8394,56 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Snowboarder",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "VoidBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "VoidGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "VoidBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Snowflake",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ShinyBuild",
+        "ShinyGenerator",
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ShinyBuild",
+        "ShinyGenerator",
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Snowman",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -4831,6 +8457,26 @@
       "shop_advice_tags": [
         "CashBuild",
         "CurrencyGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SnowStorm",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
       ],
       "function_tags": [
         "Scatterer"
@@ -4862,6 +8508,31 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Sparkles",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator",
+        "ZodiacMixedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild",
+        "ZodiacSpecificGenerator",
+        "ZodiacMixedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "SpicyPepper",
       "overrides": [],
       "tags": [
@@ -4876,6 +8547,50 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Spider",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild",
+        "HyperCursedGenerator",
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "SpiderWeb",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "HyperCursedBuild"
+      ],
+      "dependency_tags": [
+        "HyperCursedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "HyperCursedBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -4895,6 +8610,28 @@
         "BlueBuild",
         "BlankBuild",
         "ConsumableBuild"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Squid",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "RainbowBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "RainbowBuild"
       ],
       "function_tags": [
         "Scatterer"
@@ -5099,6 +8836,27 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Stopwatch",
+      "overrides": [
+        "ApplyTileBonus",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "StormCloud",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5115,6 +8873,66 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Strawberry",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "StrawberrySwirl",
+      "overrides": [],
+      "tags": [
+        "CashBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CashBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "StrongSignal",
+      "overrides": [],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [
+        "WireGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5161,6 +8979,69 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Sunrise",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Sunset",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Sunshine",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacMixedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "SuperEight",
       "overrides": [
         "ApplyStartOfGridEffect",
@@ -5200,6 +9081,30 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Surfer",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BlueBuild",
+        "BlueGenerator",
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BlueBuild",
+        "BlueGenerator",
+        "LowerCaseBuild",
+        "LowerCaseGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "SurpriseDelivery",
       "overrides": [],
       "tags": [],
@@ -5230,6 +9135,47 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Syringe",
+      "overrides": [],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "dependency_tags": [
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Taco",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "TakeoutBox",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5244,6 +9190,70 @@
       ],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "TakeshisCastle",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "dependency_tags": [
+        "ItemScatterer"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ScatteredItemsBuild",
+        "ItemScatterer"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Tangerine",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Taxi",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5264,6 +9274,26 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "TeddyBear",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5312,6 +9342,52 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "TemperTantrum",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "RedBuild",
+        "RedGenerator",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "RedBuild",
+        "RedGenerator",
+        "HyperCursedBuild",
+        "HyperCursedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "TennisBall",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DiceGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "TenPinBowling",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5354,6 +9430,31 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Thermometer",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NumbersBuild",
+        "NegativeNumbersBuild",
+        "NumbersGenerator",
+        "NegativeNumbersGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "TileNinja",
       "overrides": [
         "ApplyWordBonus"
@@ -5368,6 +9469,26 @@
       ],
       "function_tags": [
         "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "TollingBell",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ForeverTileBuild"
+      ],
+      "dependency_tags": [
+        "ForeverTileGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ForeverTileBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5436,6 +9557,46 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Tornado",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "CurseBuild"
+      ],
+      "dependency_tags": [
+        "CurseGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "CurseBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Tractor",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "TrafficLights",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5454,6 +9615,68 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Tram",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "TreeRings",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Trident",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5479,6 +9702,93 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "TrustyWrench",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Tsukimi",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Tube",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DominoGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Turtle",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "ScatteredItemsBuild",
+        "ItemScatterer",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ScatteredItemsBuild",
+        "ItemScatterer",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "function_tags": [
+        "Tech",
+        "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "TwinkleToes",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5489,6 +9799,22 @@
       "shop_advice_tags": [],
       "function_tags": [
         "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Twinsies",
+      "overrides": [],
+      "tags": [
+        "LowerCaseBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "LowerCaseBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5579,6 +9905,29 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "WatermelonSlice",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DominoGenerator",
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DominoBuild",
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "WaxyVizor",
       "overrides": [
         "ApplyStartOfGridEffect"
@@ -5619,6 +9968,26 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "Weightlifter",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "BracketsBuild"
+      ],
+      "dependency_tags": [
+        "BracketsGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Wheel",
       "overrides": [
         "ApplyStartOfGridEffect",
@@ -5628,6 +9997,26 @@
       "dependency_tags": [],
       "shop_advice_additional_tags": [],
       "shop_advice_tags": [],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "WheelOfFortune",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
       "function_tags": [
         "Tech"
       ],
@@ -5644,6 +10033,51 @@
       "shop_advice_tags": [],
       "function_tags": [
         "GenericMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Whiskey",
+      "overrides": [],
+      "tags": [
+        "ConsumableBuild",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ConsumableBuild",
+        "ForeverTileBuild",
+        "ForeverTileGenerator"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "WiltedFlower",
+      "overrides": [
+        "ApplyStartOfGridEffect"
+      ],
+      "tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "BracketsBuild",
+        "BracketsGenerator",
+        "RedBuild",
+        "RedGenerator"
+      ],
+      "function_tags": [
+        "Scatterer",
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5684,6 +10118,49 @@
       ],
       "function_tags": [
         "Scatterer"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "WinterCoat",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "dependency_tags": [
+        "NegativeNumbersGenerator",
+        "VoidGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "NegativeNumbersBuild",
+        "VoidBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Witch",
+      "overrides": [
+        "ApplyTileBonus"
+      ],
+      "tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "SpecificAdditive"
       ],
       "blacklisted_from_shop_recommendations": false
     },
@@ -5824,6 +10301,64 @@
       "blacklisted_from_shop_recommendations": false
     },
     {
+      "name": "YinYang",
+      "overrides": [
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "DiceBuild",
+        "DominoBuild"
+      ],
+      "dependency_tags": [
+        "DiceGenerator",
+        "DominoBuild"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild",
+        "DominoBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Yoyo",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "StartOfEncounterSetUp"
+      ],
+      "tags": [
+        "DiceBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "DiceBuild"
+      ],
+      "function_tags": [
+        "Tech"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Zap",
+      "overrides": [],
+      "tags": [
+        "WireBuild"
+      ],
+      "dependency_tags": [],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "WireBuild"
+      ],
+      "function_tags": [
+        "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
       "name": "Zebra",
       "overrides": [
         "ApplyTileBonus"
@@ -5840,6 +10375,30 @@
       ],
       "function_tags": [
         "SpecificMultiplier"
+      ],
+      "blacklisted_from_shop_recommendations": false
+    },
+    {
+      "name": "Zoologist",
+      "overrides": [
+        "ApplyStartOfGridEffect",
+        "ApplyWordBonus"
+      ],
+      "tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "dependency_tags": [
+        "ZodiacMixedGenerator",
+        "ZodiacSpecificGenerator"
+      ],
+      "shop_advice_additional_tags": [],
+      "shop_advice_tags": [
+        "ZodiacMixedBuild",
+        "ZodiacSpecificBuild"
+      ],
+      "function_tags": [
+        "Tech"
       ],
       "blacklisted_from_shop_recommendations": false
     }

@@ -160,7 +160,11 @@ static_assert(ST__COUNT == NSLOT, "state slot table size");
     X(int32_t, extra_off)    /* int64 extras pool slice (per-class encoder) */           \
     X(int32_t, extra_len)                                                                \
     X(int32_t, dyn_off)      /* mutable int64 pool slice, reset per call */              \
-    X(int32_t, dyn_len)
+    X(int32_t, dyn_len)                                                                  \
+    X(uint8_t, kind)         /* ItemKind: how the frame applies this record */           \
+    X(int32_t, parts_off)    /* IK_CONTAINER: Plan::parts slice (records, in order) */   \
+    X(int32_t, parts_len)                                                                \
+    X(int32_t, target)       /* IK_REDIRECT: record applied instead, or -1 (no-op) */
 
 // Mutable per-call view of an item (ItemInst.clone resets levels, variables, state).
 struct ItemState {
@@ -172,8 +176,21 @@ struct ItemState {
     int64_t* dyn;  // dyn pool slice (dyn_len entries)
 };
 
+// How the frame applies a record (calc._score_fast F11 / _apply_dyn).  Containers are
+// compiled in Python (native.py _container): every part / Snapshot target is its OWN record
+// (Python clones it with the container, so it is never the same object as a slot item).
+enum ItemKind : uint8_t {
+    IK_NORMAL = 0,     // its own hooks (hook < 0: no step)
+    IK_CONTAINER = 1,  // RandomAccessMemory / Frankenstein: each part once, in order; the
+                       // entry's repeats are ignored.  A part is applied like a container
+                       // part in Python (_apply_dyn): never expanded again (spec C8).
+    IK_REDIRECT = 2,   // Snapshot: the target record (nested[0]) is applied, `reps` times
+};
+
 struct ItemRec {
     int32_t hook;
+    uint8_t kind;
+    int32_t parts_off, parts_len, target;
     int32_t ncol;
     uint8_t col[MAX_COL];
     uint8_t has_info, animal, is_sticker, is_scattered, stateful;
@@ -259,6 +276,7 @@ struct Plan {
     // here, so its compiled initial values are what a hook reads (never this call's clone)
     // and identity tests against slot records are false, as in Python.
     std::vector<int32_t> unpacked;
+    std::vector<int32_t> parts;        // IK_CONTAINER part records (ItemRec::parts_off/len)
     std::vector<int64_t> plan_extras;  // reserved (always empty): use per-item extras
     std::vector<PrevWord> prev_words;  // plan.prev_words, in order (skipped ones included)
     int32_t last_prev = -1;            // ctx.last_prev_word(): last non-skipped, or -1
